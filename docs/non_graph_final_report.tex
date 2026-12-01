@@ -1,55 +1,71 @@
-\subsection{Non-graph Adaptive Question Selection}
-
-The non-graph learner predicts alternative choices from respondent attributes,
-the current survey context, the attributes and revealed answers of previous
-questions, and the attributes of each candidate choice task. A shared event MLP
-encodes each observed question--answer pair. Mean pooling produces an
-order-invariant history representation, which is combined with nine respondent
-covariates, the context, and history-length indicators. A shared utility head
-scores alternatives A, B, C, and NONE, followed by a softmax. Neither respondent
-identifiers nor question identifiers enter the network as features. We average
-the predicted probabilities of five respondent-bootstrap models.
+% Standalone replacement for final-report Section 3.4.3; updated 2026-12-01 KST.
+\subsubsection{Non-graph adaptive selection}
+\paragraph{Choice prediction.}
+The non-graph learner predicts choices from nine public profile features,
+the travel context, the attributes and revealed answers of previous tasks,
+and the alternative attributes of a candidate task. A shared event MLP
+encodes each task--answer pair. Mean pooling produces an order-invariant
+history representation, which is combined with the profile, context,
+history length, and an empty-history indicator. A query encoder represents
+the candidate choice set. A shared utility head produces four scores for
+A, B, C, and NONE, followed by a softmax. Respondent and task identifiers
+are used for bookkeeping and are excluded from the network features.
 
 \paragraph{Offline training.}
-We exclude the union of respondents in all ten evaluation replicates from both
-training and validation. The learner uses 1,200 additional respondents for
-training and 300 for validation, with all contexts of a respondent kept in the
-same partition. Training episodes contain between zero and eight observed
-answers; histories of length at least three include the prescribed initial
-questions. The remaining history questions are sampled without replacement.
-We minimize cross-entropy on answers outside the observed history and select
-checkpoints using validation log-loss. Each ensemble member is trained for at
-most 120 epochs with 1,024 episodes per epoch and early-stopping patience 30.
-MNL and panel MMNL responses are used to train separate ensembles. Network
-weights remain fixed throughout the evaluation surveys.
+We trained one network for each response-generation environment, without
+respondent bootstrap or ensembling. We used the exact team-shared UUID
+rosters supplied on December 1: 1,200 training and 300 validation respondents.
+All contexts and both response-generation environments of a respondent were
+kept in the same partition. The union of 14,407 respondents appearing in the
+ten evaluation replicates was excluded from both cohorts. Cohort membership
+was shared across learned methods, while model architectures and
+hyperparameters remained method specific. No evaluation choices were used
+for training or checkpoint selection.
 
-\paragraph{Acquisition rule.}
-Let $h$ denote the revealed history and $\mathcal C$ the remaining candidate
-questions. For a candidate $q$, we consider its four possible answers $a$ and
-their current predicted probabilities $w_a(q)=p_\theta(a\mid q,h)$.
-For another candidate $r$, let $p_r^{q,a}$ be its predicted choice distribution
-after appending the hypothetical observation $(q,a)$ to $h$. We select the
-question maximizing
+For each training episode, a respondent and context were sampled, and
+between zero and eight answers were revealed as history. Histories with
+at least three answers included the prescribed initial questions;
+additional history tasks were sampled without replacement. Answers
+outside the history were supervised prediction targets. Cross-entropy
+was averaged over target tasks within each episode and then over episodes.
+
+The event embedding dimension was 64, and the respondent-state and query
+dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
+decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
+1,024 episodes each, with early-stopping patience 30. Checkpoints were
+selected by NLL on a fixed bank of 900 validation episodes.
+The selected epochs were 30 for MNL and 64 for panel MMNL. Both selected
+checkpoints had encountered all 1,200 training respondents in all three
+contexts. Learner weights remained fixed during survey collection.
+
+\paragraph{Acquisition and observation update.}
+Let $h$ be the revealed history and $\mathcal C$ the remaining unasked
+tasks in the respondent's context. For a candidate $q$, its four
+hypothetical answers $a$ have weights $w_a(q)=p_\theta(a\mid q,h)$.
+For another task $r$, let $p_r^{q,a}$ denote its predicted choice
+distribution after appending the hypothetical answer $(q,a)$.
+The acquisition score is
 \begin{equation}
 \begin{aligned}
  J(q) &= \frac{1}{|\mathcal C|-1}
-     \sum_{r\in\mathcal C\setminus\{q\}}\left[
-       H\!\left(\sum_a w_a(q)p_r^{q,a}\right)\right.\\[-2pt]
- &\hspace{35mm}\left.-\sum_a w_a(q)H(p_r^{q,a})\right].
+ \sum_{r\in\mathcal C\setminus\{q\}}\left[
+ H\!\left(\sum_a w_a(q)p_r^{q,a}\right)\right.\\[-2pt]
+ &\hspace{26mm}\left.-\sum_a w_a(q)H(p_r^{q,a})\right].
 \end{aligned}
 \end{equation}
-This weighted Jensen--Shannon score measures changes in predictions for other
-remaining questions. Its value is used as a predictive-dependence proxy;
-coefficient recovery is assessed separately by the common final estimator.
-Hypothetical answers never modify the actual respondent history.
+We select the task maximizing this weighted Jensen--Shannon score.
+When only one candidate remains, its score is defined as zero.
+The score is a predictive-dependence proxy for question value.
+After selection, the stored answer to that task is revealed and appended
+to the real history. Hypothetical answers are discarded.
+The same scoring definition is documented for the graph comparator;
+the predictors and their training settings are method specific.
 
 \paragraph{Survey collection.}
-Each replicate contains 500 respondents in each of the three contexts. All
-methods use the supplied context assignments and the same three initial
-questions and answers. Non-graph selection then asks six additional questions
-from the fifteen remaining questions in the same context. Fixed selection uses
-the supplied order of the original nine-question block. Answers are read from
-the existing response bank only after a question is selected. The ten
-replicates resample respondents from this fixed bank. All nine revealed answers,
-including the initial three, are retained for the common MNL or panel MMNL
-coefficient-recovery analysis. No prediction holdout is used in this experiment.
+Within each context, the prescribed three initial questions were followed
+by six sequential selections from the fifteen remaining tasks.
+The total budget was nine responses per respondent, including the initial
+answers. Each of ten replicates contained 500 respondents per context,
+for 1,500 respondents in total. MNL and panel MMNL collections were run
+separately using their corresponding networks and stored response banks.
+No prediction holdout was reserved.

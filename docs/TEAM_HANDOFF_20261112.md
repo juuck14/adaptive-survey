@@ -1,4 +1,4 @@
-# 11월 12일 팀 전달본 실행
+# 팀 전달본 실행 — 2026-12-01 공통 UUID 반영
 
 목표는 지정된 합성응답자에게 Fixed와 Non-graph로 각각 9문항을 제시하고,
 수집한 응답을 팀의 공통 MNL/panel MMNL 추정기로 전달하는 것이다.
@@ -47,17 +47,28 @@ sampled_respondents_rep01.csv ... sampled_respondents_rep10.csv
 ```bash
 python scripts/run_team_handoff.py prepare \
   --inputs /local/team-inputs --handoff configs/team_20261112 \
-  --output outputs/team/prepared --train 1200 --validation 300
+  --output outputs/team/prepared --train 1200 --validation 300 \
+  --train-uuids /local/train_uuids.csv \
+  --validation-uuids /local/validation_uuids.csv
 ```
 
-학습·validation은 평가 합집합 밖에서 공개 프로필만으로 고정 seed로 나눈다.
-평가에 나타나는 프로필 범주 조합과 같은 지원을 가진 프로필을 사용한다.
-응답은행은 한 번 순회해 필요한 응답만 SQLite로 보관한다. 원본과 선택 데이터의 해시,
-분할 UUID, 설계 버전을 비공개 `prepared.json`에 기록한다.
+학습·validation은 팀 공통 UUID CSV의 명단과 순서를 그대로 사용한다.
+파일 누락, 잘못된 인원수, 빈 UUID·중복, 프로필 누락, Train/Val 겹침,
+평가 10회 합집합과의 겹침을 검사한다. 명단을 새로 추출하는 대체 경로는 없다.
+명단 CSV를 prepared에 복사하고 파일 해시와 실제 목록을 함께 검사하므로
+준비 이후 변경도 학습·설문 실행에서 차단한다.
+
+원본 full CSV 대신 공유된 `Nemotron_Split_80_10_10.zip`을 사용할 때는
+`--response-bank /local/Nemotron_Split_80_10_10.zip`을 추가한다.
+아카이브의 `synthetic_train.csv`, `synthetic_validation.csv`, `synthetic_test.csv`를 모두 읽어
+공통 명단에 필요한 저장 응답을 찾는다. 이 파일들의 과거 80/10/10 소속으로
+새 공통 Train/Val 명단을 다시 나누지 않는다.
+원본 프로필 해시는 표본 manifest와 대조하고, 응답 출처의 형식·멤버·파일 해시,
+공통 명단과 선택 데이터의 해시, 설계 버전을 비공개 `prepared.json`에 기록한다.
 
 ## Non-graph 학습
 
-기존 DeepSets choice learner와 respondent bootstrap ensemble 5개를 사용한다.
+DeepSets choice learner를 생성환경별로 하나씩 학습하며 respondent bootstrap을 적용하지 않는다.
 입력은 프로필 더미 9개, Context, 공개된 문항 속성과 선택 대안, 후보 문항 속성이다.
 UUID와 task ID는 모델 특징으로 사용하지 않는다.
 
@@ -68,15 +79,16 @@ Validation NLL로 조기 종료하고 평가 응답은 학습·선택에 사용�
 
 ```bash
 python scripts/run_team_handoff.py train --prepared outputs/team/prepared \
-  --generator mnl --checkpoint outputs/team/checkpoints/mnl.pt
+  --generator mnl --checkpoint outputs/team/checkpoints/mnl.pt --ensemble 1 --no-bootstrap
 python scripts/run_team_handoff.py train --prepared outputs/team/prepared \
-  --generator panel_mmnl --checkpoint outputs/team/checkpoints/panel_mmnl.pt
+  --generator panel_mmnl --checkpoint outputs/team/checkpoints/panel_mmnl.pt --ensemble 1 --no-bootstrap
 ```
 
 Weighted JS는 후보 문항의 네 가상 답변으로 다른 남은 후보들의 예측이 얼마나 달라지는지
 현재 답변 확률로 가중해 계산한다. GNN 비교에서도 동일한 후보 범위·공개 이력·점수를 사용해야 한다.
 이 점수는 예측 의존성의 대리 지표다. 계수 회복을 직접 최적화하지 않으므로,
 그 유용성은 수집 응답의 공통 최종 추정 결과로 판단한다.
+방법별 구조·optimizer·학습량 등 하이퍼파라미터는 각 방법의 설정을 사용한다.
 
 ## 설문 실행과 제출
 

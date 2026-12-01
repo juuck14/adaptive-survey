@@ -14,12 +14,15 @@ import importlib.util
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import contextmanager
+import io
+import zipfile
 from time import perf_counter
 
 import numpy as np
 
 from .data import load_profiles, load_tasks
-from .protocol import Episode, stable_hash
+from .protocol import Episode
 from .runner import run_episode
 from .schema import ALTERNATIVES, CONTEXTS, PERSON_FIELDS, BasePredictor, Profile
 
@@ -161,8 +164,55 @@ def load_team_samples(samples_dir, profiles, *, expected_per_context=500):
     return all_rows, reserved, fingerprints
 
 
-def prepare_team(inputs, handoff, output, *, train_size=1200, validation_size=300, seed=20261118):
-    """Exclude the union of all evaluation UUIDs, then index needed bank rows once."""
+def shared_cohorts(train_csv, validation_csv, profiles, reserved, *, train_size, validation_size):
+    """Use the supplied ordered rosters; never substitute a newly sampled cohort."""
+    cohorts = []
+    for name, path, size in (("train", train_csv, train_size),
+                             ("validation", validation_csv, validation_size)):
+        if path is None:
+            raise ValueError("Both shared train/validation UUID CSVs are required")
+        fields, rows = read_csv(path)
+        if fields != ["uuid"]:
+            raise ValueError(f"{name}: expected a single uuid column")
+        ids = [row["uuid"].strip() for row in rows]
+        if (len(ids) != size or any(not u for u in ids)
+                or len(set(ids)) != len(ids)):
+            raise ValueError(f"{name}: wrong cohort size, empty or duplicate UUID")
+        if set(ids) - profiles.keys():
+            raise ValueError(f"{name}: UUID missing from public profiles")
+        if set(ids) & reserved:
+            raise ValueError(f"{name}: UUID overlaps a reserved evaluation cohort")
+        cohorts.append(ids)
+    if set(cohorts[0]) & set(cohorts[1]):
+        raise ValueError("Shared train and validation UUIDs overlap")
+    return tuple(cohorts)
+
+
+@contextmanager
+def response_streams(path):
+    """Read the original CSV or all three published response-split members."""
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            members = []
+            for split in ("train", "validation", "test"):
+                matches = [n for n in archive.namelist()
+                           if Path(n).name == f"synthetic_{split}.csv"]
+                if len(matches) != 1:
+                    raise ValueError("Response archive must contain exactly one CSV per split")
+                members.append(matches[0])
+            def streams():
+                for name in members:
+                    with archive.open(name) as raw, io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as stream:
+                        yield stream
+            yield streams(), members
+    else:
+        with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+            yield iter((stream,)), []
+
+
+def prepare_team(inputs, handoff, output, *, train_uuids=None, validation_uuids=None,
+                 response_bank=None, train_size=1200, validation_size=300, seed=20261118):
+    """Pin shared learner rosters and exclude all ten evaluation cohorts."""
     inputs, output = Path(inputs), Path(output)
     if output.exists():
         raise FileExistsError("Preparation output exists; select a fresh directory")
@@ -178,13 +228,8 @@ def prepare_team(inputs, handoff, output, *, train_size=1200, validation_size=30
                                if r["file_name"] == "nemotron_mapped.csv")
     if file_hash(inputs / "nemotron_mapped.csv") != source_profile_hash:
         raise ValueError("Profiles differ from those used to construct the team sample")
-    supported = {profiles[row["uuid"]].features for row in sample_rows}
-    available = sorted((u for u, p in profiles.items() if u not in reserved and p.features in supported),
-                       key=lambda u: (stable_hash(seed, "team-train-validation", u), u))
-    if len(available) < train_size + validation_size:
-        raise ValueError("Insufficient non-reserved public profiles")
-    train = available[:train_size]
-    validation = available[train_size:train_size + validation_size]
+    train, validation = shared_cohorts(train_uuids, validation_uuids, profiles, reserved,
+                                      train_size=train_size, validation_size=validation_size)
     learner_ids = set(train + validation)
     wanted = defaultdict(set)
     for u in learner_ids:
@@ -194,32 +239,33 @@ def prepare_team(inputs, handoff, output, *, train_size=1200, validation_size=30
     output.mkdir(parents=True)
     db = sqlite3.connect(output / "responses.sqlite")
     db.execute("CREATE TABLE responses(uuid TEXT, task TEXT, mnl INTEGER, mmnl INTEGER, PRIMARY KEY(uuid,task)) WITHOUT ROWID")
-    bank = inputs / "synthetic_responses_full.csv"
+    bank = Path(response_bank) if response_bank else inputs / "synthetic_responses_full.csv"
     start, scanned, retained = perf_counter(), 0, 0
     try:
-        with bank.open(encoding="utf-8-sig", newline="") as stream:
-            reader = csv.reader(stream)
-            fields = next(reader)
-            indices = {name: fields.index(name) for name in ("uuid", "task_id", "context", "block", "time_code", "mnl_choice", "mmnl_choice")}
+        with response_streams(bank) as (streams, bank_members):
             batch = []
-            for row in reader:
-                scanned += 1
-                uuid = row[indices["uuid"]]
-                if uuid not in wanted:
-                    continue
-                task_id = row[indices["task_id"]]
-                if task_id not in wanted[uuid]:
-                    continue
-                task = tasks[task_id]
-                if (row[indices["context"]] != task.context or int(row[indices["block"]]) != task.block
-                        or row[indices["time_code"]] != task.time_code):
-                    raise ValueError("Response-bank task metadata mismatch")
-                batch.append((uuid, task_id, *(ALTERNATIVES.index(row[indices[s + "_choice"]])
-                                               for s in ("mnl", "mmnl"))))
-                retained += 1
-                if len(batch) >= 10000:
-                    db.executemany("INSERT INTO responses VALUES (?,?,?,?)", batch)
-                    batch.clear()
+            for stream in streams:
+                reader = csv.reader(stream)
+                fields = next(reader)
+                indices = {name: fields.index(name) for name in ("uuid", "task_id", "context", "block", "time_code", "mnl_choice", "mmnl_choice")}
+                for row in reader:
+                    scanned += 1
+                    uuid = row[indices["uuid"]]
+                    if uuid not in wanted:
+                        continue
+                    task_id = row[indices["task_id"]]
+                    if task_id not in wanted[uuid]:
+                        continue
+                    task = tasks[task_id]
+                    if (row[indices["context"]] != task.context or int(row[indices["block"]]) != task.block
+                            or row[indices["time_code"]] != task.time_code):
+                        raise ValueError("Response-bank task metadata mismatch")
+                    batch.append((uuid, task_id, *(ALTERNATIVES.index(row[indices[s + "_choice"]])
+                                                   for s in ("mnl", "mmnl"))))
+                    retained += 1
+                    if len(batch) >= 10000:
+                        db.executemany("INSERT INTO responses VALUES (?,?,?,?)", batch)
+                        batch.clear()
             db.executemany("INSERT INTO responses VALUES (?,?,?,?)", batch)
         expected = sum(len(v) for v in wanted.values())
         if retained != expected:
@@ -232,6 +278,8 @@ def prepare_team(inputs, handoff, output, *, train_size=1200, validation_size=30
         writer.writerow(("uuid", *PERSON_FIELDS))
         writer.writerows((u, *profiles[u].features) for u in sorted(wanted))
     import shutil
+    for name, path in (("train_uuids.csv", train_uuids), ("validation_uuids.csv", validation_uuids)):
+        shutil.copyfile(path, output / name)
     shutil.copyfile(inputs / "sp_tasks.json", output / "tasks.json")
     shutil.copytree(design.root, output / "handoff")
     (output / "samples").mkdir()
@@ -242,11 +290,15 @@ def prepare_team(inputs, handoff, output, *, train_size=1200, validation_size=30
         "samples_dir": str(inputs.resolve()), "train": train, "validation": validation,
         "reserved_respondents": len(reserved), "evaluation_sample_records": len(sample_rows),
         "training_evaluation_overlap": len(learner_ids & reserved),
+        "cohort_source": "shared_uuid_csv", "train_validation_overlap": 0,
+        "cohort_hashes": {n: file_hash(output / n) for n in ("train_uuids.csv", "validation_uuids.csv")},
         "source_profile_sha256": source_profile_hash,
         "response_bank_sha256": file_hash(bank), "response_bank_bytes": bank.stat().st_size,
+        "response_bank_format": "split_zip" if bank_members else "csv",
+        "response_bank_members": bank_members,
         "response_bank_scanned_rows": scanned, "indexed_rows": retained,
         "sample_hashes": sample_hashes, "design_hashes": design.hashes,
-        "prepared_hashes": {n: file_hash(output / n) for n in ("responses.sqlite", "profiles.csv", "tasks.json")},
+        "prepared_hashes": {n: file_hash(output / n) for n in ("responses.sqlite", "profiles.csv", "tasks.json", "train_uuids.csv", "validation_uuids.csv")},
         "preparation_seconds": perf_counter() - start,
     }
     write_json(output / "prepared.json", payload)
@@ -261,6 +313,15 @@ def read_prepared(directory):
     for name, digest in metadata["prepared_hashes"].items():
         if file_hash(root / name) != digest:
             raise ValueError("Prepared input changed: " + name)
+    if metadata.get("cohort_source") == "shared_uuid_csv":
+        _, reserved_rows = read_csv(root / "samples" / "reserved_respondent_uuids.csv")
+        train, validation = shared_cohorts(root / "train_uuids.csv", root / "validation_uuids.csv",
+                                          load_profiles(root / "profiles.csv"),
+                                          {r["uuid"] for r in reserved_rows},
+                                          train_size=len(metadata["train"]),
+                                          validation_size=len(metadata["validation"]))
+        if train != metadata["train"] or validation != metadata["validation"]:
+            raise ValueError("Prepared cohort lists differ from the shared UUID CSVs")
     design = TeamDesign.load(root / "handoff" if (root / "handoff").is_dir() else metadata["handoff_dir"])
     if design.hashes != metadata["design_hashes"]:
         raise ValueError("Handoff design changed after preparation")
@@ -286,7 +347,9 @@ def train_team(prepared, generator, checkpoint, *, config=None):
                      if u in learner_ids}
     start = perf_counter()
     result = train_ensemble(profiles, tasks, responses, metadata["train"], metadata["validation"],
-                            config=config or TrainingConfig(max_history=8, seed=metadata["seed"]),
+                            config=config or TrainingConfig(ensemble_size=1, bootstrap_respondents=False,
+                                                            validation_episodes=900, max_history=8,
+                                                            seed=metadata["seed"]),
                             initial_task_ids=design.initial)
     result.predictor.metadata.update({
         "team_prepared_sha256": file_hash(root / "prepared.json"), "generator_type": generator,

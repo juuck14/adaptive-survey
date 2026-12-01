@@ -92,6 +92,9 @@ def audit(prepared, directory):
             "validation_respondents": len(metadata["validation"]),
             "reserved_evaluation_respondents": metadata["reserved_respondents"],
             "training_evaluation_overlap": 0, "comparison": comparison, "run_summaries": summaries,
+            "cohort_source": metadata.get("cohort_source", "historical_auto_sample"),
+            "cohort_hashes": metadata.get("cohort_hashes", {}),
+            "train_validation_overlap": len(set(metadata["train"]) & set(metadata["validation"])),
             "interpretation": "Validated survey collections; coefficient recovery awaits the shared final estimator."}
 
 

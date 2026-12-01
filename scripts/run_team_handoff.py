@@ -13,6 +13,9 @@ def main():
     prepare.add_argument("--inputs", required=True)
     prepare.add_argument("--handoff", required=True)
     prepare.add_argument("--output", required=True)
+    prepare.add_argument("--train-uuids", required=True)
+    prepare.add_argument("--validation-uuids", required=True)
+    prepare.add_argument("--response-bank", help="Original full CSV or published three-split ZIP")
     prepare.add_argument("--train", type=int, default=1200)
     prepare.add_argument("--validation", type=int, default=300)
     prepare.add_argument("--seed", type=int, default=20261118)
@@ -20,7 +23,13 @@ def main():
     train.add_argument("--prepared", required=True)
     train.add_argument("--generator", choices=("mnl", "panel_mmnl"), required=True)
     train.add_argument("--checkpoint", required=True)
-    train.add_argument("--ensemble", type=int, default=5)
+    train.add_argument("--ensemble", type=int, default=1)
+    bootstrap = train.add_mutually_exclusive_group()
+    bootstrap.add_argument("--bootstrap", dest="bootstrap", action="store_true",
+                           help="Explicitly enable historical respondent bootstrap")
+    bootstrap.add_argument("--no-bootstrap", dest="bootstrap", action="store_false",
+                           help="Sample episodes from the entire training cohort (default)")
+    train.set_defaults(bootstrap=False)
     train.add_argument("--epochs", type=int, default=120)
     train.add_argument("--episodes", type=int, default=1024)
     train.add_argument("--validation-episodes", type=int, default=900)
@@ -42,10 +51,13 @@ def main():
     args = parser.parse_args()
     if args.command == "prepare":
         result = prepare_team(args.inputs, args.handoff, args.output, train_size=args.train,
-                              validation_size=args.validation, seed=args.seed)
+                              validation_size=args.validation, seed=args.seed,
+                              train_uuids=args.train_uuids, validation_uuids=args.validation_uuids,
+                              response_bank=args.response_bank)
     elif args.command == "train":
         from adaptive_survey.training import TrainingConfig
-        config = TrainingConfig(ensemble_size=args.ensemble, epochs=args.epochs,
+        config = TrainingConfig(ensemble_size=args.ensemble, bootstrap_respondents=args.bootstrap,
+                                epochs=args.epochs,
                                 episodes_per_epoch=args.episodes, validation_episodes=args.validation_episodes,
                                 patience=args.patience, seed=args.seed, max_history=8)
         result = train_team(args.prepared, args.generator, args.checkpoint, config=config)

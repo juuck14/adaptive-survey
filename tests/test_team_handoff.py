@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 from pathlib import Path
 import sqlite3
+import zipfile
 
 import numpy as np
 import pytest
@@ -15,7 +16,8 @@ from adaptive_survey.policies import FixedPolicy, WeightedJSPolicy
 from adaptive_survey.runner import run_episode
 from adaptive_survey.schema import ATTRIBUTES, CONTEXTS, PERSON_FIELDS, BasePredictor, Profile, Task
 from adaptive_survey.team_handoff import (TeamDesign, file_hash, load_team_samples,
-                                         read_csv, run_team, write_json)
+                                         read_csv, read_prepared, run_team, write_json, shared_cohorts,
+                                         response_streams)
 
 DESIGN = Path(__file__).resolve().parents[1] / "configs/team_20261112"
 
@@ -62,6 +64,52 @@ def test_prescribed_design_and_adaptive_candidate_scope():
     bad[original] = replace(bad[original], attributes=((0.0,) * 13,) * 4)
     with pytest.raises(ValueError, match="attributes differ"):
         design.validate_catalog(bad)
+
+
+def test_shared_cohorts_preserve_supplied_order_and_reject_contamination(tmp_path):
+    train, val = tmp_path / "train.csv", tmp_path / "val.csv"
+    profiles = {u: Profile(u, (0.0,) * 9) for u in ("a", "b", "c", "eval")}
+    csv_file(train, [{"uuid": "b"}, {"uuid": "a"}])
+    csv_file(val, [{"uuid": "c"}])
+    def read():
+        return shared_cohorts(train, val, profiles, {"eval"}, train_size=2, validation_size=1)
+    assert read() == (["b", "a"], ["c"])
+    for ids, message in ((["a", "a"], "duplicate"), (["", "b"], "empty"),
+                         (["a", "eval"], "reserved"), (["a", "unknown"], "missing"),
+                         (["a", "c"], "overlap"), (["a"], "size")):
+        csv_file(train, [{"uuid": u} for u in ids])
+        with pytest.raises(ValueError, match=message):
+            read()
+    with pytest.raises(ValueError, match="required"):
+        shared_cohorts(None, val, profiles, set(), train_size=2, validation_size=1)
+
+
+def test_response_archive_reads_all_three_splits_and_rejects_missing_member(tmp_path):
+    path = tmp_path / "bank.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for split in ("train", "validation", "test"):
+            archive.writestr(f"nested/synthetic_{split}.csv", f"uuid,task_id\n{split},q\n")
+        archive.writestr("train_uuid.csv", "uuid\nunrelated\n")
+    with response_streams(path) as (streams, members):
+        assert len(members) == 3
+        assert [list(csv.DictReader(s))[0]["uuid"] for s in streams] == ["train", "validation", "test"]
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("synthetic_train.csv", "uuid,task_id\na,q\n")
+    with pytest.raises(ValueError, match="exactly one"):
+        with response_streams(path):
+            pass
+
+
+def test_prepared_shared_roster_changes_are_rejected_before_execution(tmp_path):
+    path = tmp_path / "train_uuids.csv"
+    csv_file(path, [{"uuid": "original"}])
+    write_json(tmp_path / "prepared.json", {
+        "protocol": "team_handoff_20261112", "cohort_source": "shared_uuid_csv",
+        "prepared_hashes": {path.name: file_hash(path)},
+    })
+    csv_file(path, [{"uuid": "replacement"}])
+    with pytest.raises(ValueError, match="Prepared input changed: train_uuids.csv"):
+        read_prepared(tmp_path)
 
 
 def test_reserved_union_covers_future_replicates(tmp_path):

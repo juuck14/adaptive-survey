@@ -1,9 +1,13 @@
 # Adaptive survey
 
-**최종 팀 실험(2026-11-12 전달본)**은 [팀 실행 안내](docs/TEAM_HANDOFF_20261112.md)를 따릅니다.
+**현재 실험은 2026-12-01 공통 Train/Validation UUID 적용본**입니다.
+팀이 공유한 `train_uuids.csv` 1,200명과 `validation_uuids.csv` 300명을 그대로 사용합니다.
+생성환경별 단일 모델·bootstrap 없음으로 재학습하고, 평가 10회 명단은 유지합니다.
+[최신 실행 기록](docs/SHARED_UUID_RERUN_20261201.md)과 [팀 실행 안내](docs/TEAM_HANDOFF_20261112.md)를 따릅니다.
 `scripts/run_team_handoff.py`는 지정 표본 1,500명 × 10회, 지정 초기 3문항 + 추가 6문항,
 기존 응답은행 재사용, 원래 9문항 블록 Fixed와 팀 제출 CSV를 지원합니다.
 평가 UUID 전체 합집합을 학습·검증에서 제외하며, 최종 계수 추정은 팀의 공통 추정 절차로 진행합니다.
+공통 UUID·응답·초기 문항·예산을 맞추되, 방법별 모델 구조와 하이퍼파라미터는 각 방법의 설정을 사용합니다.
 
 아래의 기존 `demo/train/evaluate/estimate` 명령과 4문항 초기화·여러 예산 결과는
 11월 7일 개발 실험의 재현용입니다. 최종 팀 실험과 설정·평가 기준이 다릅니다.
@@ -118,6 +122,11 @@ Fixed에도 Non-graph와 **같은 checkpoint**를 사용합니다. 학습 자료
 초기 4문항 설정으로 연동 자료의 train 180명·validation 60명·test 300명을 다시 학습·평가했습니다. MNL/MMNL 각각 학습 seed 3개 × ensemble 5개를 사용한 [결과와 재현 명령](docs/RERUN_20261107.md), [집계 JSON](docs/RERUN_20261107.json)을 확인할 수 있습니다.
 
 ## Non-graph
+
+단일 모델을 학습 응답자 전체로 학습하려면 `--ensemble 1 --no-bootstrap`을 함께
+지정합니다. `--ensemble 1`만 지정하면 기존의 응답자 bootstrap이 유지됩니다.
+팀의 초기 3 + 이후 6문항 프로토콜에서도 `scripts/run_team_handoff.py train`에
+같은 옵션을 사용할 수 있습니다. 체크포인트에는 실제 응답자·맥락별 학습 사용 범위를 기록합니다.
 
 - 전체 문항 속성 52개, Context 3개, 선택 one-hot 4개를 event MLP에 넣습니다: 59→64→64.
 - 이력을 mean pool하고 프로필 9개·Context·이력 개수·빈 이력 표시를 결합합니다: 78→64→32.

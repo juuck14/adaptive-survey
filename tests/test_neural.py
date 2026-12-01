@@ -67,6 +67,35 @@ def test_training_defaults_match_cli_and_record_actual_optimizer_steps() -> None
         assert result.metadata['best_epochs'][member] == best_row['epoch']
 
 
+def test_single_model_can_train_on_the_full_respondent_pool() -> None:
+    from adaptive_survey.cli import build_parser
+
+    args = build_parser().parse_args([
+        "train", "--data", "unused", "--split", "unused", "--output", "unused",
+        "--ensemble", "1", "--no-bootstrap",
+    ])
+    assert args.no_bootstrap and args.ensemble == 1
+    tasks = make_tasks(3, identical=True)
+    train = tuple(f"train-{i}" for i in range(8))
+    validation = ("validation",)
+    profiles = {uuid: Profile(uuid, (0.0,) * 9) for uuid in (*train, *validation)}
+    responses = {(uuid, task_id): 0 for uuid in profiles for task_id in tasks}
+    result = train_ensemble(
+        profiles, tasks, responses, train, validation,
+        config=TrainingConfig(ensemble_size=1, bootstrap_respondents=False,
+                              epochs=2, episodes_per_epoch=128, batch_size=32,
+                              validation_episodes=8, max_history=2, seed=17),
+    )
+    assert len(result.predictor.models) == 1
+    assert result.metadata["respondent_sampling"] == "full_training_pool"
+    assert result.metadata["bootstrap_unit"] is None
+    assert result.metadata["bootstrap_counts"] == [dict.fromkeys(train, 1)]
+    coverage = result.metadata["training_coverage"][0]
+    assert coverage["sampled_respondents"] == len(train)
+    assert coverage["selected_checkpoint_respondents"] == len(train)
+    assert coverage["sampled_respondent_context_pairs"] == len(train)
+
+
 def test_history_order_and_identifiers_do_not_change_predictions() -> None:
     tasks = list(make_tasks().values())
     predictor = make_predictor()
