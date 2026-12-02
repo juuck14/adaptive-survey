@@ -1,4 +1,4 @@
-% Standalone replacement for final-report Section 3.4.3; updated 2026-12-01 KST.
+% Standalone replacement for final-report Section 3.4.3; updated 2026-12-02 KST.
 \subsubsection{Non-graph adaptive selection}
 \paragraph{Choice prediction.}
 The non-graph learner predicts choices from nine public profile features,
@@ -17,13 +17,13 @@ respondent bootstrap or ensembling. We used the exact team-shared UUID
 rosters supplied on December 1: 1,200 training and 300 validation respondents.
 All contexts and both response-generation environments of a respondent were
 kept in the same partition. The union of 14,407 respondents appearing in the
-ten evaluation replicates was excluded from both cohorts. Cohort membership
-was shared across learned methods, while model architectures and
-hyperparameters remained method specific. No evaluation choices were used
+ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
+also shared the validation episode count and maximum history length.
+Model architectures and other hyperparameters remained method specific. No evaluation choices were used
 for training or checkpoint selection.
 
 For each training episode, a respondent and context were sampled, and
-between zero and eight answers were revealed as history. Histories with
+between zero and nine answers were revealed as history. Histories with
 at least three answers included the prescribed initial questions;
 additional history tasks were sampled without replacement. Answers
 outside the history were supervised prediction targets. Cross-entropy
@@ -33,10 +33,12 @@ The event embedding dimension was 64, and the respondent-state and query
 dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
 decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
 1,024 episodes each, with early-stopping patience 30. Checkpoints were
-selected by NLL on a fixed bank of 900 validation episodes.
-The selected epochs were 30 for MNL and 64 for panel MMNL. Both selected
-checkpoints had encountered all 1,200 training respondents in all three
-contexts. Learner weights remained fixed during survey collection.
+selected by NLL on a fixed bank of 720 validation episodes.
+The validation episode count and maximum history length matched the GNN settings.
+The selected epochs were 16 for MNL and 116 for panel MMNL. Both selected
+checkpoints had encountered all 1,200 training respondents; the respective
+respondent--context coverage was 3,577 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+survey collection.
 
 \paragraph{Acquisition and observation update.}
 Let $h$ be the revealed history and $\mathcal C$ the remaining unasked

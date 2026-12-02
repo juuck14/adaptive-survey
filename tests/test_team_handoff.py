@@ -17,7 +17,7 @@ from adaptive_survey.runner import run_episode
 from adaptive_survey.schema import ATTRIBUTES, CONTEXTS, PERSON_FIELDS, BasePredictor, Profile, Task
 from adaptive_survey.team_handoff import (TeamDesign, file_hash, load_team_samples,
                                          read_csv, read_prepared, run_team, write_json, shared_cohorts,
-                                         response_streams)
+                                         response_streams, TEAM_VALIDATION_EPISODES, TEAM_MAX_HISTORY)
 
 DESIGN = Path(__file__).resolve().parents[1] / "configs/team_20261112"
 
@@ -64,6 +64,28 @@ def test_prescribed_design_and_adaptive_candidate_scope():
     bad[original] = replace(bad[original], attributes=((0.0,) * 13,) * 4)
     with pytest.raises(ValueError, match="attributes differ"):
         design.validate_catalog(bad)
+
+
+def test_team_validation_bank_covers_nine_answer_histories_without_target_leakage():
+    from adaptive_survey.training import _build_specs, _make_validation_bank
+
+    design, tasks = TeamDesign.load(DESIGN), task_catalog()
+    profiles = {f"validation-{i}": Profile(f"validation-{i}", (0.0,) * 9)
+                for i in range(300)}
+    responses = {(uuid, task_id): 0 for uuid in profiles for task_id in tasks}
+    specs = _build_specs(profiles, tasks, responses, list(profiles), None, None, design.initial)
+    bank = _make_validation_bank([spec for row in specs.values() for spec in row],
+                                 TEAM_VALIDATION_EPISODES, TEAM_MAX_HISTORY, 20261118 + 900_001)
+    assert len(bank) == 720
+    assert len({(e.state.profile.uuid, e.state.context) for e in bank}) == 720
+    assert max(len(e.state.history) for e in bank) == 9
+    for example in bank:
+        seen = {item.task.task_id for item in example.state.history}
+        targets = {task.task_id for task in example.targets}
+        assert seen.isdisjoint(targets)
+        assert len(seen | targets) == 18
+        if len(seen) >= 3:
+            assert set(design.initial[example.state.context]) <= seen
 
 
 def test_shared_cohorts_preserve_supplied_order_and_reject_contamination(tmp_path):

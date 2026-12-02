@@ -2,11 +2,14 @@
 """Prepare, train, run and collect the November 12 team handoff protocol."""
 import argparse
 import json
+import logging
 
-from adaptive_survey.team_handoff import prepare_team, train_team, run_team, collect_run_manifest
+from adaptive_survey.team_handoff import (prepare_team, train_team, run_team, collect_run_manifest,
+                                         TEAM_VALIDATION_EPISODES, TEAM_MAX_HISTORY)
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     prepare = sub.add_parser("prepare")
@@ -32,7 +35,8 @@ def main():
     train.set_defaults(bootstrap=False)
     train.add_argument("--epochs", type=int, default=120)
     train.add_argument("--episodes", type=int, default=1024)
-    train.add_argument("--validation-episodes", type=int, default=900)
+    train.add_argument("--validation-episodes", type=int, default=TEAM_VALIDATION_EPISODES)
+    train.add_argument("--max-history", type=int, default=TEAM_MAX_HISTORY)
     train.add_argument("--patience", type=int, default=30)
     train.add_argument("--seed", type=int, default=20261118)
     run = sub.add_parser("run")
@@ -59,7 +63,7 @@ def main():
         config = TrainingConfig(ensemble_size=args.ensemble, bootstrap_respondents=args.bootstrap,
                                 epochs=args.epochs,
                                 episodes_per_epoch=args.episodes, validation_episodes=args.validation_episodes,
-                                patience=args.patience, seed=args.seed, max_history=8)
+                                patience=args.patience, seed=args.seed, max_history=args.max_history)
         result = train_team(args.prepared, args.generator, args.checkpoint, config=config)
     elif args.command == "run":
         result = run_team(args.prepared, args.generator, args.method, args.replicate, args.output,

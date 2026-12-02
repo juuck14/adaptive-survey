@@ -1,5 +1,7 @@
 # 공통 Train/Validation UUID 재실행 — 2026-12-01
 
+> 이 기록은 12월 1일 실행의 이력이다. 현재 제출본은 [12월 2일 통일 재실행](HARMONIZED_RERUN_20261202.md)을 따른다.
+
 팀 공통 `train_uuids.csv` 1,200명과 `validation_uuids.csv` 300명을 그대로 사용해
 MNL·panel MMNL의 Non-graph 모델을 각각 다시 학습했다. 모델은 환경별 하나이며
 respondent bootstrap을 적용하지 않는다. 방법별 구조와 하이퍼파라미터는 각 방법의

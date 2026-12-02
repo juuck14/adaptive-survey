@@ -72,10 +72,11 @@ DeepSets choice learner를 생성환경별로 하나씩 학습하며 respondent 
 입력은 프로필 더미 9개, Context, 공개된 문항 속성과 선택 대안, 후보 문항 속성이다.
 UUID와 task ID는 모델 특징으로 사용하지 않는다.
 
-학습 이력 길이는 0~8개에서 표본 추출한다. 길이가 3개 이상이면 지정 초기 3문항을 포함하고,
+학습 이력 길이는 0~9개에서 표본 추출한다. 길이가 3개 이상이면 지정 초기 3문항을 포함하고,
 추가 문항을 무작위로 선택한다. 이력 밖의 선택을 cross-entropy로 예측한다.
 Validation NLL로 조기 종료하고 평가 응답은 학습·선택에 사용하지 않는다.
 기본 상한은 모델별 120 epochs × 1,024 episodes, patience 30이다.
+고정 validation bank는 720 episodes이며, 최대 이력 9개와 함께 GNN 설정에 맞춘 값이다.
 
 ```bash
 python scripts/run_team_handoff.py train --prepared outputs/team/prepared \

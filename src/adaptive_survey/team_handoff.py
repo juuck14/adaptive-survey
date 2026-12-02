@@ -28,6 +28,8 @@ from .schema import ALTERNATIVES, CONTEXTS, PERSON_FIELDS, BasePredictor, Profil
 
 
 GENERATORS = {"mnl": "mnl", "panel_mmnl": "mmnl"}
+TEAM_VALIDATION_EPISODES = 720
+TEAM_MAX_HISTORY = 9
 
 
 def file_hash(path):
@@ -348,7 +350,8 @@ def train_team(prepared, generator, checkpoint, *, config=None):
     start = perf_counter()
     result = train_ensemble(profiles, tasks, responses, metadata["train"], metadata["validation"],
                             config=config or TrainingConfig(ensemble_size=1, bootstrap_respondents=False,
-                                                            validation_episodes=900, max_history=8,
+                                                            validation_episodes=TEAM_VALIDATION_EPISODES,
+                                                            max_history=TEAM_MAX_HISTORY,
                                                             seed=metadata["seed"]),
                             initial_task_ids=design.initial)
     result.predictor.metadata.update({

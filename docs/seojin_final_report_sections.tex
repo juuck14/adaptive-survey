@@ -1,4 +1,4 @@
-% Replacement blocks for the existing final report, inspected 2026-12-01 KST.
+% Replacement blocks for the existing final report, inspected 2026-12-02 KST.
 % Insert separately at their corresponding locations; this is not a complete paper.
 % 3.1: Seojin's Research Framework.
 % 3.4.1: Seojin's Fixed efficient design.
@@ -6,7 +6,8 @@
 % 3.6: proposed correction for the shared evaluation section; coordinate with its author.
 % Keep the other authors' 3.2, 3.3, 3.4.2, 3.4.4 and 3.5 sections.
 % Numerical recovery results for the new single-model collection are pending.
-% Method-specific hyperparameters need not be identical.
+% Validation episode count and maximum history length match GNN.
+% Other training settings remain method specific.
 
 \subsection{Research Framework}
 We study how question selection affects population preference estimation
@@ -23,8 +24,9 @@ non-graph adaptive selection, and graph-based adaptive selection.
 Training and validation UUID rosters are shared across learned methods.
 Evaluation respondents, context assignments, initial questions, response
 realizations, and total response budgets are shared across methods.
-Each method retains its own architecture and training settings, reported
-with its implementation. The main evaluation fits a common MNL or panel
+Non-graph and GNN use 720 validation episodes and histories up to nine
+responses. Each method retains its own architecture and other training
+settings, reported with its implementation. The main evaluation fits a common MNL or panel
 MMNL specification to each collected response set and compares the
 estimable parameters with the corresponding generator parameters.
 
@@ -60,13 +62,13 @@ respondent bootstrap or ensembling. We used the exact team-shared UUID
 rosters supplied on December 1: 1,200 training and 300 validation respondents.
 All contexts and both response-generation environments of a respondent were
 kept in the same partition. The union of 14,407 respondents appearing in the
-ten evaluation replicates was excluded from both cohorts. Cohort membership
-was shared across learned methods, while model architectures and
-hyperparameters remained method specific. No evaluation choices were used
+ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
+also shared the validation episode count and maximum history length.
+Model architectures and other hyperparameters remained method specific. No evaluation choices were used
 for training or checkpoint selection.
 
 For each training episode, a respondent and context were sampled, and
-between zero and eight answers were revealed as history. Histories with
+between zero and nine answers were revealed as history. Histories with
 at least three answers included the prescribed initial questions;
 additional history tasks were sampled without replacement. Answers
 outside the history were supervised prediction targets. Cross-entropy
@@ -76,10 +78,12 @@ The event embedding dimension was 64, and the respondent-state and query
 dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
 decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
 1,024 episodes each, with early-stopping patience 30. Checkpoints were
-selected by NLL on a fixed bank of 900 validation episodes.
-The selected epochs were 30 for MNL and 64 for panel MMNL. Both selected
-checkpoints had encountered all 1,200 training respondents in all three
-contexts. Learner weights remained fixed during survey collection.
+selected by NLL on a fixed bank of 720 validation episodes.
+The validation episode count and maximum history length matched the GNN settings.
+The selected epochs were 16 for MNL and 116 for panel MMNL. Both selected
+checkpoints had encountered all 1,200 training respondents; the respective
+respondent--context coverage was 3,577 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+survey collection.
 
 \paragraph{Acquisition and observation update.}
 Let $h$ be the revealed history and $\mathcal C$ the remaining unasked
