@@ -1,0 +1,73 @@
+% Standalone replacement for final-report Section 3.4.3; updated 2026-12-02 KST.
+\subsubsection{Non-graph adaptive selection}
+\paragraph{Choice prediction.}
+The non-graph learner predicts choices from nine public profile features,
+the travel context, the attributes and revealed answers of previous tasks,
+and the alternative attributes of a candidate task. A shared event MLP
+encodes each task--answer pair. Mean pooling produces an order-invariant
+history representation, which is combined with the profile, context,
+history length, and an empty-history indicator. A query encoder represents
+the candidate choice set. A shared utility head produces four scores for
+A, B, C, and NONE, followed by a softmax. Respondent and task identifiers
+are used for bookkeeping and are excluded from the network features.
+
+\paragraph{Offline training.}
+We trained one network for each response-generation environment, without
+respondent bootstrap or ensembling. We used the exact team-shared UUID
+rosters supplied on December 1: 1,200 training and 300 validation respondents.
+All contexts and both response-generation environments of a respondent were
+kept in the same partition. The union of 14,407 respondents appearing in the
+ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
+also shared the base training seed (2026), validation episode count, and maximum history length.
+Model architectures and other hyperparameters remained method specific. No evaluation choices were used
+for training or checkpoint selection.
+
+For each training episode, a respondent and context were sampled, and
+between zero and nine answers were revealed as history. Histories with
+at least three answers included the prescribed initial questions;
+additional history tasks were sampled without replacement. Answers
+outside the history were supervised prediction targets. Cross-entropy
+was averaged over target tasks within each episode and then over episodes.
+
+The event embedding dimension was 64, and the respondent-state and query
+dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
+decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
+1,024 episodes each, with early-stopping patience 30. Checkpoints were
+selected by NLL on a fixed bank of 720 validation episodes.
+The base training seed was 2026, matching GNN; the validation episode count and maximum history length also matched.
+The selected epochs were 27 for MNL and 116 for panel MMNL. Both selected
+checkpoints had encountered all 1,200 training respondents; the respective
+respondent--context coverage was 3,599 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+survey collection.
+
+\paragraph{Acquisition and observation update.}
+Let $h$ be the revealed history and $\mathcal C$ the remaining unasked
+tasks in the respondent's context. For a candidate $q$, its four
+hypothetical answers $a$ have weights $w_a(q)=p_\theta(a\mid q,h)$.
+For another task $r$, let $p_r^{q,a}$ denote its predicted choice
+distribution after appending the hypothetical answer $(q,a)$.
+The acquisition score is
+\begin{equation}
+\begin{aligned}
+ J(q) &= \frac{1}{|\mathcal C|-1}
+ \sum_{r\in\mathcal C\setminus\{q\}}\left[
+ H\!\left(\sum_a w_a(q)p_r^{q,a}\right)\right.\\[-2pt]
+ &\hspace{26mm}\left.-\sum_a w_a(q)H(p_r^{q,a})\right].
+\end{aligned}
+\end{equation}
+We select the task maximizing this weighted Jensen--Shannon score.
+When only one candidate remains, its score is defined as zero.
+The score is a predictive-dependence proxy for question value.
+After selection, the stored answer to that task is revealed and appended
+to the real history. Hypothetical answers are discarded.
+The same scoring definition is documented for the graph comparator;
+the predictors and their training settings are method specific.
+
+\paragraph{Survey collection.}
+Within each context, the prescribed three initial questions were followed
+by six sequential selections from the fifteen remaining tasks.
+The total budget was nine responses per respondent, including the initial
+answers. Each of ten replicates contained 500 respondents per context,
+for 1,500 respondents in total. MNL and panel MMNL collections were run
+separately using their corresponding networks and stored response banks.
+No prediction holdout was reserved.

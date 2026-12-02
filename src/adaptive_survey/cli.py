@@ -134,7 +134,8 @@ def command_train(args):
     bundle = _load(args, split)
     if Path(args.output).exists() or Path(str(args.output) + ".training.json").exists():
         raise FileExistsError("Checkpoint exists; choose a new output")
-    config = TrainingConfig(ensemble_size=args.ensemble, epochs=args.epochs,
+    config = TrainingConfig(ensemble_size=args.ensemble, bootstrap_respondents=not args.no_bootstrap,
+                            epochs=args.epochs,
                             episodes_per_epoch=args.episodes, validation_episodes=args.validation_episodes,
                             batch_size=args.batch_size, learning_rate=args.learning_rate,
                             patience=args.patience, max_history=args.max_history,
@@ -445,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("data", "split", "output"): train.add_argument("--"+name, required=True)
     train.add_argument("--scenario", choices=["mnl","mmnl"], default="mmnl")
     train.add_argument("--ensemble", type=int, default=5); train.add_argument("--epochs", type=int, default=120)
+    train.add_argument("--no-bootstrap", action="store_true",
+                       help="Use the full training respondent pool for every model")
     train.add_argument("--episodes", type=int, default=1024); train.add_argument("--validation-episodes", type=int, default=720)
     train.add_argument("--batch-size", type=int, default=64); train.add_argument("--learning-rate", type=float, default=1e-3)
     train.add_argument("--patience", type=int, default=30); train.add_argument("--seed", type=int, default=2026)
