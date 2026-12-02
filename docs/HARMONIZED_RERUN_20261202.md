@@ -1,5 +1,7 @@
 # 검증 에피소드·최대 이력 통일 재실행 — 2026-12-02
 
+> 현재 제출본은 [학습 시드 2026 적용 재실행](SEED2026_RERUN_20261202.md)을 따른다.
+
 11월 30일 팀 공유 비교표의 기존 GNN 설정에 맞춰 Non-graph를 재학습하고
 MNL·panel MMNL의 10회 설문을 다시 수집했다. 이 제출본이 12월 1일 제출본을 대체한다.
 
@@ -55,10 +57,10 @@ python -m pip install numpy==2.3.5 scipy==1.17.0
 python -m pip install -e '.[dev]'
 python scripts/run_team_handoff.py train --prepared ../prepared \
   --generator mnl --checkpoint ../new/checkpoints/mnl.pt \
-  --validation-episodes 720 --max-history 9 --ensemble 1 --no-bootstrap
+  --validation-episodes 720 --max-history 9 --ensemble 1 --no-bootstrap --seed 20261118
 python scripts/run_team_handoff.py train --prepared ../prepared \
   --generator panel_mmnl --checkpoint ../new/checkpoints/panel_mmnl.pt \
-  --validation-episodes 720 --max-history 9 --ensemble 1 --no-bootstrap
+  --validation-episodes 720 --max-history 9 --ensemble 1 --no-bootstrap --seed 20261118
 python scripts/collect_single_team.py --prepared ../prepared \
   --checkpoints ../new/checkpoints --output ../new/collection --workers 4
 python scripts/run_team_handoff.py collect --output ../new/collection/responses \

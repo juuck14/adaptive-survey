@@ -30,6 +30,7 @@ from .schema import ALTERNATIVES, CONTEXTS, PERSON_FIELDS, BasePredictor, Profil
 GENERATORS = {"mnl": "mnl", "panel_mmnl": "mmnl"}
 TEAM_VALIDATION_EPISODES = 720
 TEAM_MAX_HISTORY = 9
+TEAM_TRAIN_SEED = 2026
 
 
 def file_hash(path):
@@ -352,7 +353,7 @@ def train_team(prepared, generator, checkpoint, *, config=None):
                             config=config or TrainingConfig(ensemble_size=1, bootstrap_respondents=False,
                                                             validation_episodes=TEAM_VALIDATION_EPISODES,
                                                             max_history=TEAM_MAX_HISTORY,
-                                                            seed=metadata["seed"]),
+                                                            seed=TEAM_TRAIN_SEED),
                             initial_task_ids=design.initial)
     result.predictor.metadata.update({
         "team_prepared_sha256": file_hash(root / "prepared.json"), "generator_type": generator,

@@ -6,7 +6,7 @@
 % 3.6: proposed correction for the shared evaluation section; coordinate with its author.
 % Keep the other authors' 3.2, 3.3, 3.4.2, 3.4.4 and 3.5 sections.
 % Numerical recovery results for the new single-model collection are pending.
-% Validation episode count and maximum history length match GNN.
+% Base training seed, validation episode count and maximum history length match GNN.
 % Other training settings remain method specific.
 
 \subsection{Research Framework}
@@ -24,7 +24,7 @@ non-graph adaptive selection, and graph-based adaptive selection.
 Training and validation UUID rosters are shared across learned methods.
 Evaluation respondents, context assignments, initial questions, response
 realizations, and total response budgets are shared across methods.
-Non-graph and GNN use 720 validation episodes and histories up to nine
+Non-graph and GNN use base training seed 2026, 720 validation episodes, and histories up to nine
 responses. Each method retains its own architecture and other training
 settings, reported with its implementation. The main evaluation fits a common MNL or panel
 MMNL specification to each collected response set and compares the
@@ -63,7 +63,7 @@ rosters supplied on December 1: 1,200 training and 300 validation respondents.
 All contexts and both response-generation environments of a respondent were
 kept in the same partition. The union of 14,407 respondents appearing in the
 ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
-also shared the validation episode count and maximum history length.
+also shared the base training seed (2026), validation episode count, and maximum history length.
 Model architectures and other hyperparameters remained method specific. No evaluation choices were used
 for training or checkpoint selection.
 
@@ -79,10 +79,10 @@ dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
 decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
 1,024 episodes each, with early-stopping patience 30. Checkpoints were
 selected by NLL on a fixed bank of 720 validation episodes.
-The validation episode count and maximum history length matched the GNN settings.
-The selected epochs were 16 for MNL and 116 for panel MMNL. Both selected
+The base training seed was 2026, matching GNN; the validation episode count and maximum history length also matched.
+The selected epochs were 27 for MNL and 116 for panel MMNL. Both selected
 checkpoints had encountered all 1,200 training respondents; the respective
-respondent--context coverage was 3,577 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+respondent--context coverage was 3,599 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
 survey collection.
 
 \paragraph{Acquisition and observation update.}

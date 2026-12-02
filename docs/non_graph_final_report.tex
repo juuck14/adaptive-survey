@@ -18,7 +18,7 @@ rosters supplied on December 1: 1,200 training and 300 validation respondents.
 All contexts and both response-generation environments of a respondent were
 kept in the same partition. The union of 14,407 respondents appearing in the
 ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
-also shared the validation episode count and maximum history length.
+also shared the base training seed (2026), validation episode count, and maximum history length.
 Model architectures and other hyperparameters remained method specific. No evaluation choices were used
 for training or checkpoint selection.
 
@@ -34,10 +34,10 @@ dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
 decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
 1,024 episodes each, with early-stopping patience 30. Checkpoints were
 selected by NLL on a fixed bank of 720 validation episodes.
-The validation episode count and maximum history length matched the GNN settings.
-The selected epochs were 16 for MNL and 116 for panel MMNL. Both selected
+The base training seed was 2026, matching GNN; the validation episode count and maximum history length also matched.
+The selected epochs were 27 for MNL and 116 for panel MMNL. Both selected
 checkpoints had encountered all 1,200 training respondents; the respective
-respondent--context coverage was 3,577 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+respondent--context coverage was 3,599 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
 survey collection.
 
 \paragraph{Acquisition and observation update.}

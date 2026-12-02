@@ -77,12 +77,13 @@ UUID와 task ID는 모델 특징으로 사용하지 않는다.
 Validation NLL로 조기 종료하고 평가 응답은 학습·선택에 사용하지 않는다.
 기본 상한은 모델별 120 epochs × 1,024 episodes, patience 30이다.
 고정 validation bank는 720 episodes이며, 최대 이력 9개와 함께 GNN 설정에 맞춘 값이다.
+학습 base seed도 GNN과 같은 2026을 사용한다. 자료 준비와 설문 정책 seed는 별도 설정이다.
 
 ```bash
 python scripts/run_team_handoff.py train --prepared outputs/team/prepared \
-  --generator mnl --checkpoint outputs/team/checkpoints/mnl.pt --ensemble 1 --no-bootstrap
+  --generator mnl --checkpoint outputs/team/checkpoints/mnl.pt --ensemble 1 --no-bootstrap --seed 2026
 python scripts/run_team_handoff.py train --prepared outputs/team/prepared \
-  --generator panel_mmnl --checkpoint outputs/team/checkpoints/panel_mmnl.pt --ensemble 1 --no-bootstrap
+  --generator panel_mmnl --checkpoint outputs/team/checkpoints/panel_mmnl.pt --ensemble 1 --no-bootstrap --seed 2026
 ```
 
 Weighted JS는 후보 문항의 네 가상 답변으로 다른 남은 후보들의 예측이 얼마나 달라지는지

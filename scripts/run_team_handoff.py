@@ -5,7 +5,7 @@ import json
 import logging
 
 from adaptive_survey.team_handoff import (prepare_team, train_team, run_team, collect_run_manifest,
-                                         TEAM_VALIDATION_EPISODES, TEAM_MAX_HISTORY)
+                                         TEAM_VALIDATION_EPISODES, TEAM_MAX_HISTORY, TEAM_TRAIN_SEED)
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
     train.add_argument("--validation-episodes", type=int, default=TEAM_VALIDATION_EPISODES)
     train.add_argument("--max-history", type=int, default=TEAM_MAX_HISTORY)
     train.add_argument("--patience", type=int, default=30)
-    train.add_argument("--seed", type=int, default=20261118)
+    train.add_argument("--seed", type=int, default=TEAM_TRAIN_SEED)
     run = sub.add_parser("run")
     run.add_argument("--prepared", required=True)
     run.add_argument("--generator", choices=("mnl", "panel_mmnl"), required=True)
