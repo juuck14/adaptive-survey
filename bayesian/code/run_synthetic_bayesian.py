@@ -60,6 +60,10 @@ def run(args):
     handoff=args.handoff_dir
     tasks,context_ids,initial=load_tasks(handoff)
     split=read_uuid_split(args.split_manifest)
+    seed_file = getattr(args, "particle_seeds", None)
+    seeds = json.loads(seed_file.read_text(encoding="utf-8")) if seed_file else None
+    if seeds is not None and (args.seed != 2026 or set(seeds) != {u for u in split if split[u] == "test"}):
+        raise ValueError("The replay seeds must cover exactly the seed-2026 evaluation cohort")
     samples=load_samples(args.sample,limit=args.limit,split_manifest=split)
     rep=int(samples[0]['replicate_id']); gen=args.generator
     prior_obj,beta,names,mu,cov=read_prior(args.prior,gen,allow_demo=args.allow_demo_prior)
@@ -95,7 +99,7 @@ def run(args):
             for i,sample in enumerate(samples,1):
                 uid=sample['uuid'];ctx=sample['context'];person={k:int(sample[k]) for k in PERSON_FIELDS}
                 posterior=ParticlePosterior.from_gaussian(mu,cov,n_particles=args.particles,
-                                                           seed=stable_seed(args.seed,uid))
+                                                           seed=seeds[uid] if seeds is not None else stable_seed(args.seed,uid))
                 oracle=ResponseOracle(bank[uid])
                 asked=[];run_id=suffix
                 instance=f'{run_id}__{sample["sample_id"]}'
@@ -161,7 +165,7 @@ def run(args):
         subprocess.run(cmd,check=True)
     print(('Gaussian run passed local schema checks; team must approve Gaussian generator_type before final estimator.'
            if gen=='gaussian_mixture' else
-           'Done. Send response CSV and run_manifest to Junyuk; diagnostics are optional.'),flush=True)
+           'Validated the response CSV and saved the run manifest.'),flush=True)
     return output
 
 
@@ -175,6 +179,7 @@ def parse_args(argv=None):
     p.add_argument('--handoff-dir',type=Path,default=Path(__file__).resolve().parent.parent/'Survey_Team_Handoff')
     p.add_argument('--output-dir',type=Path,required=True)
     p.add_argument('--seed',type=int,default=2026)
+    p.add_argument('--particle-seeds',type=Path,help="Indexed seed-2026 particle streams for the public study")
     p.add_argument('--particles',type=int,default=1024)
     p.add_argument('--limit',type=int,default=None,help='PILOT ONLY: test with first N sample respondents')
     p.add_argument('--allow-demo-prior',action='store_true',help='PILOT ONLY: accept toy/nonconverged prior')

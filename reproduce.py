@@ -1,7 +1,13 @@
 """Run the DS.50035 airport choice study from grouped or full simulation inputs."""
 import argparse
+import os
 from pathlib import Path
 import sys
+
+# Avoid nested BLAS thread pools in parallel CPU workers. Neural runners set
+# the original one- or two-thread PyTorch settings explicitly.
+for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[name] = "1"
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
@@ -12,13 +18,19 @@ GENERATORS = ["mnl", "panel_mmnl"]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("step", choices=["fixed-mnl", "prepare", "pilot", "collect", "recover", "fixed-check", "all"])
-    parser.add_argument("--data", type=Path, default=ROOT / "data")
+    parser.add_argument("--data", type=Path, help="Use an original private source directory instead of the included design.")
     parser.add_argument("--work", type=Path, default=ROOT / "outputs/course")
     parser.add_argument("--method", choices=METHODS)
     parser.add_argument("--generator", choices=GENERATORS)
     parser.add_argument("--budget", type=int, choices=range(3, 10))
     parser.add_argument("--handoff", type=Path, help="Original team ZIP for fixed-check.")
+    parser.add_argument("--jobs", type=int, default=1, help="Parallel CPU workers for collection and recovery")
+    parser.add_argument("--resume", action="store_true", help="Reuse verified collections from the same work directory")
     a = parser.parse_args()
+    if a.jobs < 1:
+        parser.error("--jobs must be positive")
+    if a.resume and a.step not in ("all", "collect", "pilot", "fixed-check"):
+        parser.error("--resume applies to all, collect, pilot or fixed-check")
     if a.handoff and a.step != "fixed-check":
         parser.error("--handoff applies to fixed-check only")
     if a.step == "fixed-mnl":
@@ -39,19 +51,26 @@ def main():
     budgets = [a.budget] if a.budget else list(range(3, 10))
     if a.step == "fixed-check":
         methods, generators, budgets = ["fixed"], ["mnl"], [9]
-    if a.step in ("prepare", "all"):
-        from course.prepare import prepare
-        prepare(a.data.resolve(), work)
+    prepared = work / "prepared/prepared.json"
+    if a.step in ("prepare", "all") and not (a.resume and prepared.exists()):
+        if a.data:
+            from course.prepare import prepare
+            prepare(a.data.resolve(), work)
+        else:
+            from course.simulation import prepare
+            prepare(work)
     elif not (work / "prepared/prepared.json").is_file():
         parser.error("Run prepare first with the same --work directory")
     if a.step in ("pilot", "collect", "fixed-check", "all"):
-        from course.survey import collect
-        for method in methods:
-            for generator in generators:
-                collect(work, method, generator, pilot=a.step == "pilot")
+        from course.parallel import run_units
+        from course.survey import collect_unit
+        units = [(work, method, generator, a.step == "pilot", a.resume)
+                 for method in methods for generator in generators]
+        for status in run_units(collect_unit, units, min(a.jobs, len(units))):
+            print(status, flush=True)
     if a.step in ("recover", "fixed-check", "all"):
         from course.recovery import recover
-        recover(work, methods, generators, budgets, a.handoff)
+        recover(work, methods, generators, budgets, a.handoff, jobs=a.jobs)
 
 
 if __name__ == "__main__":

@@ -57,8 +57,13 @@ def build(work, destination):
         raise ValueError("Missing choices in the evaluation bank")
 
     model = "Response_Generator_Handoff/models/mnl.json"
-    check(work / model, model)
     source = json.loads((work / model).read_text(encoding="utf-8"))
+    if (work / "particle_seeds.json").exists():
+        from course.simulation import calibrations
+        if source != calibrations()["mnl"]:
+            raise ValueError("Unexpected MNL simulation calibration")
+    else:
+        check(work / model, model)
     if source["feature_names"] != list(design.FEATURES):
         raise ValueError("Unexpected generator specification")
     destination.mkdir(parents=True, exist_ok=False)

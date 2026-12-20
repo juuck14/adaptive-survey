@@ -390,7 +390,7 @@ def validate_with_team_tool(design, path, *, expected_people=None, expected_per_
 
 
 def run_team(prepared, generator, method, replicate, output, *, checkpoint=None,
-             seed=20261118, limit_per_context=None, accelerated=False):
+             seed=20261118, limit_per_context=None, accelerated=False, tie_seeds=None):
     """Write each revealed step; interrupted runs retain partial CSVs and status."""
     from .policies import FixedPolicy, WeightedJSPolicy
     from .neural import NeuralPredictor
@@ -471,7 +471,8 @@ def run_team(prepared, generator, method, replicate, output, *, checkpoint=None,
                     stream.flush()
                     record["response_rows"] += 1
                 run_episode(profiles[uuid], context, world, episode, predictor, policy,
-                            seed=seed, on_step=record_step)
+                            seed=seed, on_step=record_step,
+                            tie_seed=None if tie_seeds is None else tie_seeds[uuid])
                 record.update(completed_respondents=index, response_rows=9 * index)
                 if index % 100 == 0:
                     print(json.dumps({"run_id": run_id, "respondents": index,

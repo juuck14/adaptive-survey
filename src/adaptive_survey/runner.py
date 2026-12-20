@@ -77,6 +77,7 @@ def run_episode(
     seed: int = 2026,
     budgets: Sequence[int] | None = None,
     on_step: Callable[[StepTrace], None] | None = None,
+    tie_seed: int | None = None,
 ) -> EpisodeResult:
     """Run one independent UUID/context episode.
 
@@ -113,7 +114,9 @@ def run_episode(
         raise ValueError("Budgets must be integers between zero and candidate count")
     if any(0 < b < len(initial) for b in requested):
         raise ValueError("A positive budget must include all initial questions")
-    rng = np.random.default_rng(episode_seed(seed, profile.uuid, context))
+    # The public synthetic index differs from the original UUID. Replay the
+    # same pre-survey tie-breaking stream without exposing that UUID.
+    rng = np.random.default_rng(episode_seed(seed, profile.uuid, context) if tie_seed is None else tie_seed)
     state = predictor.reset(profile, context)
     common_state = common_predictor.reset(profile, context) if common_predictor is not None else None
     if state.profile != profile or state.context != context or state.history:

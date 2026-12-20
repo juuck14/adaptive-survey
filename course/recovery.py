@@ -1,5 +1,7 @@
 """Re-fit study prefixes without the authors' machine-specific intermediate caches."""
 import warnings
+from functools import lru_cache
+from course.parallel import run_units
 import hashlib
 import json
 from pathlib import Path
@@ -71,31 +73,55 @@ def fit_one(path, spec, cache, k, grids):
     return warm
 
 
-def recover(work, methods, generators, budgets, handoff=None):
+@lru_cache(maxsize=2)
+def model_inputs(work, panel):
     spec = common.Specification(work / "Response_Generator_Handoff", common.HANDOFF)
-    grids = panel_stages(spec) if "panel_mmnl" in generators else None
+    return spec, panel_stages(spec) if panel else None
+
+
+def fit_unit(args):
+    work, generator, rep, method, k = args
+    spec, grids = model_inputs(work, generator == "panel_mmnl")
+    source = work / "study" / method / generator / f"responses_rep{rep:02}_{generator}_{method}.csv"
+    fit = fit_one(source, spec, work / "recovery" / f"K{k}" / "fits", k, grids)
+    records = [dict(budget=k, generator=generator, method=method, replicate=rep,
+                    family=row["family"], coefficient=row["coefficient"], reference=row["reference"],
+                    estimate=row["estimate"], error=row["error"], at_sd_bound=row["at_sd_bound"])
+               for row in fit["coefficient_results"]]
+    return rep, fit["cohort_sha256"], records
+
+
+def summarize(records):
+    curves, runs = metrics.calculate(records)
+    for row in curves.values():
+        row["total_sd_bounds"] = 0
+    for item in records:
+        if item["at_sd_bound"]:
+            curves[metrics.m.curve_key(item)]["total_sd_bounds"] += 1
+    tables = (metrics.tables(curves, runs) if len(curves) == 84
+              else {"budget_curves": list(curves.values())})
+    keys = ("budget", "generator", "method", "replicate", "family", "coefficient")
+    tables["coefficient_estimates"] = [{k: row[k] for k in (*keys, "reference", "estimate")}
+                                       for row in records]
+    tables["coefficient_errors"] = [{k: row[k] for k in (*keys, "error")} for row in records]
+    return curves, tables
+
+
+def recover(work, methods, generators, budgets, handoff=None, jobs=1):
     output = work / "recovery"
-    errors, cohort_hashes = [], {}
-    for generator in generators:
-        for rep in range(1, 11):
-            for method in methods:
-                source = work / "study" / method / generator / f"responses_rep{rep:02}_{generator}_{method}.csv"
-                for k in budgets:
-                    fit = fit_one(source, spec, output / f"K{k}" / "fits", k, grids)
-                    if fit["cohort_sha256"] != cohort_hashes.setdefault(rep, fit["cohort_sha256"]):
-                        raise ValueError(f"Cohort mismatch at {source}")
-                    for row in fit["coefficient_results"]:
-                        errors.append(dict(generator=generator, method=method, replicate=rep,
-                                           budget=k, family=row["family"], coefficient=row["coefficient"],
-                                           error=row["error"]))
-    curves, runs = metrics.calculate(errors)
+    estimates, cohort_hashes = [], {}
+    tasks = [(work, gen, rep, method, k) for gen in generators for k in reversed(budgets)
+             for rep in range(1, 11) for method in methods]
+    for n, (rep, fingerprint, records) in enumerate(run_units(fit_unit, tasks, jobs), 1):
+        if fingerprint != cohort_hashes.setdefault(rep, fingerprint):
+            raise ValueError(f"Cohort mismatch in round {rep}")
+        estimates.extend(records)
+        print(f"Completed {n}/{len(tasks)} fits", flush=True)
+    curves, tables = summarize(estimates)
     if len(curves) == 84:
-        tables = metrics.tables(curves, runs)
         target = output / "all"
     else:
-        tables = {"budget_curves": list(curves.values())}
         target = output / ("_".join([*generators, *methods, *map(str, budgets)]))
-    tables["coefficient_errors"] = errors
     metrics.write_tables(target, tables)
     print(f"Saved {len(curves)} groups to {target}")
     if methods == ["fixed"] and generators == ["mnl"] and budgets == [9]:

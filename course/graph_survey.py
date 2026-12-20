@@ -35,6 +35,11 @@ def collect(work, output, scenario, pilot=False):
                                  cfg, output / "models" / scenario)
     generator = "mnl" if scenario == "mnl" else "panel_mmnl"
     for rep, sample in prepared["cohorts"].items():
+        # Preserve the original within-stratum order even after replacing UUIDs.
+        stream_path = work / f"policy_streams_{rep:02}.json"
+        if stream_path.is_file() and not pilot:
+            streams = json.loads(stream_path.read_text())
+            sample.sort(key=lambda r: (ex.CONTEXTS.index(r["context"]), r["stratum_id"], streams[r["uuid"]][1]))
         bank = ex._bank_for_repeat(data, sample, cfg, prepared["task_records"], rep)
         path = output / f"responses_rep{rep:02}_{generator}_graph.csv"
         ex.run_survey(sample, scenario, "graph", bank, prepared["protocol"], prepared["tasks"],

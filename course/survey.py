@@ -34,6 +34,9 @@ def collect(work, method, generator, pilot=False):
         fit = json.loads(prior.read_text())
         if not fit["optimizer_converged"] or fit["n_train_people"] != 1200:
             raise ValueError("Invalid prior fit")
+        seeds = work / "particle_seeds.json"
+        if seeds.is_file():
+            common += ["--particle-seeds", seeds]
         for rep in range(1, 2 if pilot else 11):
             run(BAYES / "run_synthetic_bayesian.py", *common, "--prior", prior,
                 "--sample", work / f"sampled_respondents_rep{rep:02}.csv",
@@ -52,6 +55,40 @@ def collect(work, method, generator, pilot=False):
                                   epochs=1 if pilot else 120, episodes_per_epoch=16 if pilot else 1024)
         train_team(prepared, generator, checkpoint, config=settings)
     for rep in range(1, 2 if pilot else 11):
-        run_team(prepared, generator, method, rep, output, checkpoint=checkpoint,
+        stream_path = work / f"policy_streams_{rep:02}.json"
+        tie_seeds = None
+        if method == "non_graph" and stream_path.is_file():
+            tie_seeds = {uid: v[0] for uid, v in json.loads(stream_path.read_text()).items()}
+        run_team(prepared, generator, method, rep, output, checkpoint=checkpoint, tie_seeds=tie_seeds,
                  limit_per_context=2 if pilot else None, accelerated=method == "non_graph")
         print(f"{generator} {method} rep {rep} complete", flush=True)
+
+
+def collect_unit(args):
+    """Mark a unit complete only after its entire collection succeeds."""
+    from course.simulation import digest
+    from uuid import uuid4
+
+    work, method, generator, pilot, resume = args
+    out = work / ("pilot" if pilot else "study") / method / generator
+    marker = out / "complete.json"
+    prefix = "PILOT_ONLY_" if pilot and method == "bayesian" else ""
+    names = [f"{prefix}responses_rep{i:02}_{generator}_{method}.csv"
+             for i in range(1, 2 if pilot else 11)]
+    prepared = digest(work / "prepared/prepared.json")
+    if resume and marker.exists():
+        saved = json.loads(marker.read_text())
+        if (saved["prepared"] != prepared or set(saved["files"]) != set(names) or
+                any(digest(out / f) != saved["files"][f] for f in names)):
+            raise ValueError(f"Changed collection or preparation in {out}. Use a fresh --work path.")
+        return f"Reusing {method} {generator}"
+    if resume and out.exists():
+        backup = out.with_name(f"{generator}.interrupted-{uuid4().hex[:8]}")
+        out.rename(backup)
+        print(f"Preserved incomplete collection in {backup}", flush=True)
+    collect(work, method, generator, pilot=pilot)
+    saved = dict(prepared=prepared, files={f: digest(out / f) for f in names})
+    temp = marker.with_suffix(".tmp")
+    temp.write_text(json.dumps(saved, indent=2))
+    temp.replace(marker)
+    return f"Completed {method} {generator}"

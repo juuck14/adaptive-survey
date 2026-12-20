@@ -4,54 +4,44 @@ KAIST DS.50035 / AX.50012 · Recommender System and Graph Machine Learning · Te
 
 Can an adaptive survey recover population preferences with fewer questions? We compare a fixed efficient design, Bayesian information gain, a DeepSets predictor (Non-graph) and a graph neural network (GNN). Each policy starts with the same three questions and may ask six more. The four methods use the same synthetic respondents and response bank in each of ten paired simulations.
 
-## Reproduce the Fixed MNL results from this repository
+## Reproduce the full study
 
-Run the following commands with Python 3.11 or 3.12. The only dependencies for this experiment are NumPy and SciPy. The [input data](datasets/fixed_mnl) are part of the checkout.
+Use **Python 3.12 on Linux**. The checkout includes the [simulation design](datasets/simulation), task catalog, population calibrations, learner split and all ten evaluation samples. Once dependencies are installed, the run is offline. It needs no external data download, saved model or table of estimates.
 
 ```bash
 git clone https://github.com/juuck14/adaptive-survey.git
 cd adaptive-survey
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install numpy==2.3.5 scipy==1.17.0
-python reproduce.py fixed-mnl
+python -m pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python reproduce.py all --jobs 4 --resume
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`.
+The last command regenerates and verifies 1,717,956 potential choices, trains the predictors, fits the Bayesian priors, runs all four surveys and estimates the parameters for each prefix. The full run has 560 fits across two environments, ten rounds, four policies and seven budgets (K = 3–9). Allow several hours or more on CPU. Use `--jobs 1` for lower memory use. Repeat the same command after an interruption to reuse completed collections and fits. Use a fresh `--work` path if the code, inputs or environment change.
 
-**Compare with the report.** Read the row for K = 9 and compare its mean absolute bias and pooled RMSE with the Fixed baseline for MNL means, rounding to the report's precision. The remaining rows give the Fixed MNL budget curve. To fit only the nine-question comparison, run `python reproduce.py fixed-mnl --budget 9`.
+### Compare with the report
 
-The command selects the first K tasks of the [Fixed schedule](evaluation/survey_team_handoff_20261112/fixed_task_order.csv) for each context and fits a fresh multinomial logit model for each of ten rounds. Each round has 1,500 synthetic respondents. All 70 fits start at zero. Only after fitting does the scorer read the 30 generating values used as the comparison target. No result tables, model checkpoints or external archives are required.
+Open the following files under `outputs/course/recovery/all/` after the full run. All generated responses, models and results stay local.
 
-The public dataset contains grouped choices for all 18 candidate tasks per context. This preserves the MNL likelihood for a predetermined schedule. The [reproduction guide](docs/reproduction.md) explains the grouping and the separate requirements for adaptive selection and Panel MMNL.
+| File | What to check |
+|---|---|
+| `comparison_9_questions.csv` | Mean absolute coefficient bias and pooled RMSE at K = 9 for each method and parameter group |
+| `budget_curves.csv` | Both metrics at each budget from 3 to 9 |
+| `minimum_pooled.csv` | First budget meeting the Fixed K = 9 RMSE benchmark, including the joint panel criterion |
+| `per_run_rmse.csv`, `minimum_per_run.csv` | The corresponding round-level comparisons |
 
-## Additional checks
+Compare at the precision used in the report. Panel MMNL uses 8,192 integration draws. The tested Linux environment produced a different Sobol grid checksum from the original run. Floating-point differences can also affect when Bayesian prior fitting stops and which subsequent questions are selected. The [reproduction guide](docs/reproduction.md) describes the estimators, diagnostics and individual stages.
 
-- `python verify_sampling.py` replays Non-graph episode sampling at the selected training epochs. It reports respondent and context coverage using the shared training settings and task catalog.
-- `python verify_metrics.py --demo` tests the scoring formulas on artificial inputs.
-
-## Full experiment with the original inputs
-
-The [reproduction guide](docs/reproduction.md) covers preparation, all four methods, evaluation and tests. The original simulation bank, individual identifiers, complete generator models and trained checkpoints stay outside the repository. Full retraining requires the team's individual simulation inputs. The training and validation lists can be rebuilt from those inputs.
-
-After installing the full dependencies and placing the original inputs locally, run the following in a fresh work directory.
+To draw the budget comparison after estimation, run
 
 ```bash
-python reproduce.py all --work outputs/full
-python evaluation/four_method_sobol8192_20261203/plot_budget_comparison.py --source outputs/full/recovery/all --destination outputs/figures
+python evaluation/four_method_sobol8192_20261203/plot_budget_comparison.py --source outputs/course/recovery/all --destination outputs/figures
 ```
 
-The tested Linux environment produced a different Sobol grid checksum from the archived one. Fresh Panel MMNL fits record the checksum and may differ numerically from the archived fits. The Fixed MNL command above uses no integration draws.
+### Quick check
 
-### Optional check for team archive holders
-
-To check the original four-method results from saved estimates without retraining, run the following with the local team archive.
-
-```bash
-python verify_metrics.py --handoff data/DS50035_Project_Code.zip --output outputs/tables
-```
-
-The verifier reads six CSV files, computes signed errors and checks five tables. It never executes code from the archive. Omit `--output` for a read-only check.
+Run `python reproduce.py fixed-mnl` to fit all 70 Fixed MNL models using [grouped synthetic inputs](datasets/fixed_mnl). This quick path only requires NumPy and SciPy. It prints mean absolute bias and pooled RMSE for every budget. Compare the K = 9 line with the Fixed MNL row of the report. Run `python -m pytest -q` for the test suite.
 
 ## Source map
 
