@@ -98,8 +98,7 @@ def recover(work, methods, generators, budgets, handoff=None):
     tables["coefficient_errors"] = errors
     metrics.write_tables(target, tables)
     print(f"Saved {len(curves)} groups to {target}")
-    if methods == ["fixed"] and generators == ["mnl"] and budgets == [9] and (
-            handoff or (metrics.REFERENCE / "comparison_9_questions.csv").exists()):
+    if handoff and methods == ["fixed"] and generators == ["mnl"] and budgets == [9]:
         row = curves["mnl_mean", "fixed", 9]
         ref = next(r for r in metrics.references("comparison_9_questions", handoff)
                    if r["method"] == "fixed" and r["generator"] == "mnl")

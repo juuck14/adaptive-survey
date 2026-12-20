@@ -45,3 +45,18 @@ coefficient_estimates.csv
 **/sampling_manifest_10rep.json
 **/train.csv
 **/test.csv
+
+# Keep archived estimates, raw survey exports and derived tables local.
+reference/
+*_errors.csv
+coefficient_errors.csv
+budget_curves.csv
+comparison_9_questions.csv
+minimum_per_run.csv
+minimum_pooled.csv
+per_run_rmse.csv
+estimates.csv
+*.sqlite3
+*.jsonl
+**/surveys/
+**/recovery/

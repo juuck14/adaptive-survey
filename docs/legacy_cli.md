@@ -5,7 +5,7 @@
 **현재 실험은 2026-12-02 학습 시드 2026 적용본**입니다.
 팀이 공유한 `train_uuids.csv` 1,200명과 `validation_uuids.csv` 300명을 그대로 사용합니다.
 생성환경별 단일 모델·bootstrap 없음으로 재학습하고, 평가 10회 명단은 유지합니다.
-[최신 실행 기록](SEED2026_RERUN_20261202.md)과 [팀 실행 안내](TEAM_HANDOFF_20261112.md)를 따릅니다.
+[팀 실행 안내](TEAM_HANDOFF_20261112.md)를 따릅니다.
 `scripts/run_team_handoff.py`는 지정 표본 1,500명 × 10회, 지정 초기 3문항 + 추가 6문항,
 기존 응답은행 재사용, 원래 9문항 블록 Fixed와 팀 제출 CSV를 지원합니다.
 평가 UUID 전체 합집합을 학습·검증에서 제외하며, 최종 계수 추정은 팀의 공통 추정 절차로 진행합니다.
@@ -122,8 +122,6 @@ Fixed에도 Non-graph와 **같은 checkpoint**를 사용합니다. 학습 자료
 
 별도로 학습한 Non-graph checkpoint를 `--common-checkpoint`로 주면 모든 정책의 수집 이력을 같은 예측기로 읽는 결과도 기록합니다. 같은 파일을 사용했다면 결과의 `common_reader_distinct_checkpoint`가 false입니다. 다른 checkpoint라도 같은 모델 계열이므로 모형 중립적인 정보량을 측정하는 것은 아닙니다.
 
-초기 4문항 설정으로 연동 자료의 train 180명·validation 60명·test 300명을 다시 학습·평가했습니다. MNL/MMNL 각각 학습 seed 3개 × ensemble 5개를 사용한 [결과와 재현 명령](RERUN_20261107.md), [집계 JSON](RERUN_20261107.json)을 확인할 수 있습니다.
-
 ## Non-graph
 
 단일 모델을 학습 응답자 전체로 학습하려면 `--ensemble 1 --no-bootstrap`을 함께
@@ -150,7 +148,7 @@ Weighted JS는 후보 q의 네 가상 답변을 넣었을 때 **다른 남은 �
 
 MMNL은 개인의 지속적인 랜덤 선호를 가지므로 주 개인화 환경입니다. MNL은 프로필 조건부 개인화의 대조 환경입니다. 이력·정책의 실제 효과는 Random 및 profile-only 결과와 비교해야 합니다. 작은 smoke run을 성능 향상의 증거로 보고하지 않습니다.
 
-Non-graph 명세와 현재 네트워크의 대응 관계는 [설계 문서](DESIGN.md#non-graph-specification)를 참고하세요. [이전 개발 실행 기록](RECHECK.md)은 초기 2문항·예산 3·5·7·9를 사용한 과거 버전의 기록입니다. 현재 기본 설정의 실험 결과로 사용하지 않습니다.
+Non-graph 명세와 현재 네트워크의 대응 관계는 [설계 문서](DESIGN.md#non-graph-specification)를 참고하세요.
 
 ## 공통 MNL과 대체 예측기
 
@@ -190,6 +188,6 @@ MMNL taste는 UUID마다 한 번 뽑아 54문항에서 유지합니다. 응답 �
 | `estimation`, `baselines` | 공통 MNL, train Fisher 기반 Fixed 설계, 보조 PanelMAP |
 | `generator`, `demo`, `cli` | 외부 handoff, 가상 개발자료, 실행 명령 |
 
-GNN/Bayesian native 모델, rollout 이력 보강, 명시적 개인 latent posterior, 자동 hyperparameter bank 실행은 별도 확장입니다. 현재는 hyperparameter를 CLI로 지정해 validation에서 선택할 수 있습니다. [설계·정보 경계](DESIGN.md)와 [실행 검증 기록](VALIDATION.md)을 참고하세요.
+GNN/Bayesian native 모델, rollout 이력 보강, 명시적 개인 latent posterior, 자동 hyperparameter bank 실행은 별도 확장입니다. 현재는 hyperparameter를 CLI로 지정해 validation에서 선택할 수 있습니다. [설계·정보 경계](DESIGN.md)을 참고하세요.
 
 실제 프로필·응답·Generator 코드/계수·체크포인트·결과 디렉터리는 이 저장소에 포함하지 않습니다.

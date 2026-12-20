@@ -30,9 +30,8 @@ def test_verify_metrics(tmp_path):
     spec.loader.exec_module(metrics)
     folder = tmp_path / "tables"
     archive = ROOT / "data/DS50035_Project_Code.zip"
-    if archive.exists() or (ROOT / "reference/mnl_errors.csv").exists():
-        args = ["--handoff", str(archive)] if archive.exists() else []
-        run("-I", "verify_metrics.py", *args, "--output", str(folder))
+    if archive.is_file():
+        run("-I", "verify_metrics.py", "--handoff", str(archive), "--output", str(folder))
     else:
         tables = metrics.tables(*metrics.calculate(metrics.fixture()))
         metrics.write_tables(folder, tables)

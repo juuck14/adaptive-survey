@@ -11,7 +11,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-REFERENCE = ROOT / "reference"
+HANDOFF = ROOT / "data/DS50035_Project_Code.zip"
 sys.path.insert(0, str(ROOT / "evaluation/four_method_sobol4096_20261203"))
 import summarize_4096 as m
 
@@ -95,21 +95,15 @@ def archive_rows(path, relative):
                 yield from csv.DictReader(stream)
 
 
-def references(name, handoff=None):
-    if handoff:
-        folder = "evaluation/four_method_sobol8192_20261203"
-        return list(archive_rows(handoff, f"{folder}/{name}.csv"))
-    return m.read_csv(REFERENCE / f"{name}.csv")
+def references(name, handoff):
+    folder = "evaluation/four_method_sobol8192_20261203"
+    return list(archive_rows(handoff, f"{folder}/{name}.csv"))
 
 
-def signed_errors(handoff=None):
-    if handoff:
-        for r in archive_rows(handoff, "reference/coefficient_estimates.csv"):
-            r["error"] = float(r.pop("estimate")) - float(r.pop("reference"))
-            yield r
-    else:
-        for g in ("mnl", "panel_mmnl"):
-            yield from m.read_csv(REFERENCE / f"{g}_errors.csv")
+def signed_errors(handoff):
+    for r in archive_rows(handoff, "reference/coefficient_estimates.csv"):
+        r["error"] = float(r.pop("estimate")) - float(r.pop("reference"))
+        yield r
 
 
 def fixture():
@@ -134,7 +128,7 @@ def check_fixture(results):
     print("PASS  analytic fixture only (no study results)")
 
 
-def verify(results, handoff=None):
+def verify(results, handoff):
     for name, records in results.items():
         keys = [k for k in ("budget", "generator", "family", "endpoint", "method", "replicate")
                 if k in records[0]]
@@ -157,10 +151,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Write new tables to a fresh directory.")
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--handoff", type=Path, help="Read the original DS50035_Project_Code.zip locally.")
+    source.add_argument("--handoff", type=Path, default=HANDOFF, help="Read the original DS50035_Project_Code.zip locally.")
     source.add_argument("--demo", action="store_true", help="Run an artificial arithmetic check.")
     args = parser.parse_args()
-    if not (args.demo or args.handoff or (REFERENCE / "mnl_errors.csv").is_file()):
+    if not args.demo and not args.handoff.is_file():
         parser.error("Supply --handoff PATH/DS50035_Project_Code.zip or use --demo for a self-test.")
     if args.demo:
         if args.output:

@@ -15,14 +15,7 @@ python -m pip install "numpy>=1.26,<3"
 python verify_sampling.py
 ```
 
-This check uses the [study design](configs/team_20261112) and the selected epochs in the [seed-2026 training log](docs/SEED2026_RERUN_20261202.json). Survey answers do not affect sampling, so integer positions are sufficient to replay the random draws.
-
-| Environment | Selected epoch | Training respondents seen | Respondent–context pairs seen |
-|---|---:|---:|---:|
-| MNL | 27 | 1,200 | 3,599 of 3,600 |
-| Panel MMNL | 116 | 1,200 | 3,600 of 3,600 |
-
-The validation sample contains 298 distinct respondents across 720 episodes (240 transfer, 227 layover and 253 stopover). This check reproduces sample coverage conditional on the selected epochs. Model fitting and recovery use the separate inputs below.
+The script replays the Non-graph sample draws at the study's selected epochs using [the task catalog](configs/team_20261112) and [shared training settings](gnn/run_settings.json). It prints the number of respondents and respondent–context pairs seen during training and the validation sample composition. Integer positions are sufficient because the sampler draws independently of the choice labels. The selected epochs are inputs to this check. Model fitting and parameter recovery require the separate inputs below.
 
 ## Recompute the four-method comparison
 

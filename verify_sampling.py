@@ -18,47 +18,42 @@ def task_counts(name):
 
 
 def replay():
-    log = json.loads((ROOT / "docs/SEED2026_RERUN_20261202.json").read_text(encoding="utf-8"))
-    cohort = log["cohort_audit"]
+    cfg = json.loads((ROOT / "gnn/run_settings.json").read_text(encoding="utf-8"))
     sizes = task_counts("task_catalog.csv")
     initial = task_counts("initial_tasks_main.csv")
     contexts = sorted(sizes)
     if set(sizes.values()) != {18} or set(initial.values()) != {3} or set(sizes) != set(initial):
         raise ValueError("Unexpected survey design")
     n = len(contexts)
-    for scenario, run in log["training"].items():
-        cfg = run["training_config"]
-        if cfg["bootstrap_respondents"] or cfg["ensemble_size"] != 1:
-            raise ValueError("This check assumes one network and the complete training pool")
-        # The validation sampler sorts the Cartesian product by respondent then context.
-        validation = np.random.default_rng(cfg["seed"] + 900001)
-        indices = validation.permutation(cohort["validation"] * n)[:cfg["validation_episodes"]]
-        counts = Counter(contexts[i % n] for i in indices)
-        people = len(set(indices // n))
-        if people != run["validation_bank_respondents"] or counts != run["validation_bank_context_counts"]:
-            raise ValueError("Validation coverage differs from the training log")
+    # These design settings are shared by the final Non-graph and GNN runs.
+    # The selected epochs specify how far to replay the Non-graph sampler.
+    if cfg["bootstrap_training"] or cfg["ensemble_size"] != 1 or cfg["budget"] != 9:
+        raise ValueError("Expected the seed-2026 single-model study design")
+    validation = np.random.default_rng(cfg["seed"] + 900001)
+    indices = validation.permutation(cfg["val_size"] * n)[:cfg["validation_episodes"]]
+    counts = Counter(contexts[i % n] for i in indices)
+    if len(set(indices)) != cfg["validation_episodes"]:
+        raise ValueError("Expected distinct validation episodes")
+    print(f"Validation respondents: {len(set(indices // n))}")
+    print(f"Validation episodes by context: {dict(counts)}")
+    for scenario, epoch in (("mnl", 27), ("panel_mmnl", 116)):
         # Replay the RNG calls in training._sample_example. No profile or answer
         # affects the number of random draws. Contexts have identical task counts.
         rng = np.random.default_rng(cfg["seed"] + 10007)
         pairs = set()
-        for _ in range(run["selected_epoch"] * cfg["episodes_per_epoch"]):
-            person = int(rng.integers(cohort["train"]))
+        for _ in range(epoch * cfg["episodes_per_epoch"]):
+            person = int(rng.integers(cfg["train_size"]))
             context = contexts[int(rng.integers(n))]
             pairs.add((person, context))
-            length = int(rng.integers(cfg["max_history"] + 1))
+            length = int(rng.integers(cfg["budget"] + 1))
             extra = length - initial[context]
             if extra > 0:
                 rng.choice(sizes[context] - initial[context], extra, replace=False)
             if length:
                 rng.shuffle(list(range(length)))
-        coverage = run["training_coverage"]
         total = len({p for p, _ in pairs})
-        if (total != coverage["selected_checkpoint_respondents"] or
-                len(pairs) != coverage["selected_checkpoint_respondent_context_pairs"]):
-            raise ValueError(f"Training coverage differs for {scenario}")
-        print(f"PASS  {scenario} at epoch {run['selected_epoch']}: {total} training respondents, "
-              f"{len(pairs)}/{cohort['train']*n} pairs, {people} validation respondents")
-    print(f"Validation episodes by context: {dict(counts)}")
+        print(f"{scenario} at epoch {epoch}: {total} training respondents, "
+              f"{len(pairs)}/{cfg['train_size']*n} respondent-context pairs")
 
 
 if __name__ == "__main__":

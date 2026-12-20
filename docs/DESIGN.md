@@ -1,9 +1,11 @@
-# Implementation contracts
+# Standalone Fixed and Non-graph implementation
 
-## Current comparison and question budgets
+The four-method course comparison uses the [study protocol](reproduction.md). This document describes the earlier standalone CLI.
+
+## Standalone comparison and question budgets
 
 The implemented comparison is Fixed efficient design versus Non-graph adaptive
-selection. Bayesian and GNN remain later adapters in the broader research design.
+selection. The course runner integrates Bayesian and GNN separately.
 The default CLI policies are `fixed` and `weighted_js`.
 
 Every budget includes four common initial questions, two from each block, within
@@ -203,6 +205,4 @@ separate prediction/preference specs, and a frozen, seeded validation bank.
 Automatic on-policy history augmentation and posterior-latent information gain
 remain future extensions. Existing manifests retain their explicitly saved counts;
 new defaults do not silently rewrite old splits. Create a new split and train a
-matching checkpoint for the four-initial-question protocol. The scripts and
-results in `RECHECK.md` describe commit `f5959e1` and its older two-initial-question
-protocol; reproduce that record on its named revision.
+matching checkpoint for the four-initial-question protocol.

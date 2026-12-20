@@ -21,7 +21,9 @@ def main():
     a = parser.parse_args()
     if a.handoff and a.step != "fixed-check":
         parser.error("--handoff applies to fixed-check only")
-    if a.step == "fixed-check" and not (a.handoff or (ROOT / "reference/comparison_9_questions.csv").is_file()):
+    if a.step == "fixed-check":
+        a.handoff = a.handoff or ROOT / "data/DS50035_Project_Code.zip"
+    if a.handoff and not a.handoff.is_file():
         parser.error("Supply --handoff PATH/DS50035_Project_Code.zip for this comparison")
     if a.step not in ("pilot", "collect", "recover") and (a.method or a.generator or a.budget):
         parser.error("Method and generator filters apply to pilot, collect or recover only.")
