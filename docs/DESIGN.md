@@ -29,9 +29,9 @@ nine-question efficient block does not establish short-prefix efficiency, and
 separate prediction from population preference estimation. These decisions follow
 that distinction:
 
-- [Research design](https://docs.google.com/document/d/1ZV1PQ-watURbW9PZrfmbb0D8aNIS3syqUwEg6SMHU1I/edit?tab=t.0): sections 5, 6.2, 6.3 and 8.
-- [Research progress](https://docs.google.com/document/d/1ZV1PQ-watURbW9PZrfmbb0D8aNIS3syqUwEg6SMHU1I/edit?tab=t.na2sy116d3ct): common initial tasks, fixed versus response-dependent selection.
-- [Report workflow](https://docs.google.com/document/d/1ZV1PQ-watURbW9PZrfmbb0D8aNIS3syqUwEg6SMHU1I/edit?tab=t.syusby9pm3yi): methods and the two evaluation targets.
+- Research design: sections 5, 6.2, 6.3 and 8.
+- Research progress: common initial tasks, fixed versus response-dependent selection.
+- Report workflow: methods and the two evaluation targets.
 
 ## Fixed efficient design
 

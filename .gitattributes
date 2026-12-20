@@ -1,0 +1,5 @@
+# Checksums in the GNN snapshot are computed on the original byte representation.
+gnn/** -text
+configs/team_20261112/** -text
+bayesian/Survey_Team_Handoff/** -text
+evaluation/survey_team_handoff_20261112/** -text

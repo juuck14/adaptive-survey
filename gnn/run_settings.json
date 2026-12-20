@@ -1,0 +1,35 @@
+{
+  "per_context": 500,
+  "repeats": 10,
+  "scenarios": [
+    "mnl",
+    "mmnl"
+  ],
+  "methods": [
+    "graph"
+  ],
+  "base_blocks": "odd",
+  "budget": 9,
+  "prediction_holdout": 0,
+  "response_mode": "bank",
+  "train_size": 1200,
+  "val_size": 300,
+  "training_profile_support": "human607",
+  "bootstrap_training": false,
+  "ensemble_size": 1,
+  "epochs": 120,
+  "episodes_per_epoch": 1024,
+  "batch_size": 32,
+  "validation_episodes": 720,
+  "patience": 30,
+  "learning_rate": 0.001,
+  "gnn_hops": 2,
+  "hidden_dim": 32,
+  "integration_draws": 256,
+  "fit_max_iter": 1000,
+  "prior_max_iter": 1000,
+  "particles": 512,
+  "estimator_l2": 1e-06,
+  "seed": 2026,
+  "num_threads": 2
+}

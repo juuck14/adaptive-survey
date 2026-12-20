@@ -39,6 +39,6 @@
 
 ## 자료
 
-- [프로젝트 공용 문서](https://docs.google.com/document/d/1ZV1PQ-watURbW9PZrfmbb0D8aNIS3syqUwEg6SMHU1I/edit)
-- [11월 9일 발표자료](https://docs.google.com/presentation/d/1zYMla6gqJJNEmbqx3TRXJMBYHR4Ip9AmrcHagx7PHag/edit)
-- [11월 6일 공통 구현 설명](https://docs.google.com/document/d/1IJbD36AZ2E__IeOf_uxYjFh5BXUGSN97XxsymzMqFRc/edit)
+- 프로젝트 공용 문서
+- 11월 9일 발표자료
+- 11월 6일 공통 구현 설명

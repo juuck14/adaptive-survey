@@ -117,10 +117,10 @@ GNN 0-hop ablation, 추가 학습 seed, Gaussian-mixture 생성기는 이번 제
 
 ## 근거
 
-- [최종 Overleaf](https://www.overleaf.com/project/6af68bc34cf9908b0f983564)
-- [프로젝트 공용 문서](https://docs.google.com/document/d/1ZV1PQ-watURbW9PZrfmbb0D8aNIS3syqUwEg6SMHU1I/edit)
-- [팀 Survey 비교](https://app.notion.com/p/Survey-42226c4c7f2380ec8e99fc43f0002971)
-- [추가분석 결과](https://app.notion.com/p/42226c4c7f2380fdbc16facc545557b3)
+- 최종 Overleaf
+- 프로젝트 공용 문서
+- 팀 Survey 비교
+- 추가분석 결과
 - [강의 안내](https://dsail.kaist.ac.kr/courses/ds535-2026f/)
 - 로컬 단일 모델 실행·검증 기록: docs/SINGLE_MODEL_RERUN_20261129.md,
   ../rerun_20261129/report/experiment_summary.json 및 delivery_audit.json.

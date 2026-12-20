@@ -1,0 +1,11 @@
+{
+  "nemotron_mapped.csv": "610d828bd8de8e9d4ce37a0fa87464b6f3644fee7fb2e1eaf6694d450da45155",
+  "Nemotron_Split_80_10_10.zip": "7cf1a73438d9c2994c635d2fbaa6b98abc8d291ecb08a7dd344ee92d406ec2d5",
+  "samples/human_joint_distribution_607.csv": "7dcd6b5f5c6a1dc66410136de850acb7601963e69c5a9e9054d11956ec4e8db2",
+  "samples/reserved_respondent_uuids.csv": "93c8c47647650eab129a8bc8002f8d134168026e00e8680816f4a1d9e87b98f0",
+  "samples/sampling_manifest_10rep.json": "ba1f4932079a4508dde2cd96ec5fc6f65a6dcfa680ba827d7e6536b332dab7a7",
+  "train_uuids.csv": "bc5b632148470fde0d07e71e6a5242116c4b12f7808acb7f341c07d5ecce65df",
+  "validation_uuids.csv": "efed887e90840fb972f366bc52b854d1daa516525e951c6c79111eb3b86884ad",
+  "Response_Generator_Handoff/models/mmnl.json": "c972a4e8d05f1b2446b41f8030ce9f077cb3ea9ee605fbece38db28fefe5f1c8",
+  "Response_Generator_Handoff/models/mnl.json": "4675c62eabc703813e41de474beb281bd21b36ca312c387e6aa77cfeddbca38a"
+}
