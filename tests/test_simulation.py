@@ -58,7 +58,7 @@ def test_resume_verifies_all_files(tmp_path, monkeypatch, method, pilot):
     (output / "partial").write_text("interrupted")
     calls = []
 
-    def collect(work, method, generator, pilot):
+    def collect(work, method, generator, pilot, prior_python):
         calls.append(method)
         output.mkdir()
         prefix = "PILOT_ONLY_" if pilot else ""
@@ -66,11 +66,14 @@ def test_resume_verifies_all_files(tmp_path, monkeypatch, method, pilot):
             (output / f"{prefix}responses_rep{n:02}_mnl_{method}.csv").write_text(str(n))
 
     monkeypatch.setattr(survey, "collect", collect)
-    unit = (tmp_path, method, "mnl", pilot, True)
+    unit = (tmp_path, method, "mnl", pilot, True, "python")
     assert survey.collect_unit(unit).startswith("Completed")
     assert next(output.parent.glob("mnl.interrupted-*/partial")).read_text() == "interrupted"
     assert survey.collect_unit(unit).startswith("Reusing")
     assert calls == [method]
+    if method == "bayesian":
+        with pytest.raises(ValueError, match="Changed collection"):
+            survey.collect_unit((*unit[:-1], "another-python"))
     next(output.glob("*.csv")).write_text("changed")
     with pytest.raises(ValueError, match="Changed collection"):
         survey.collect_unit(unit)
@@ -92,3 +95,27 @@ def test_full_grid_outputs(monkeypatch):
                for r in tables["comparison_9_questions"])
     assert "estimate" not in tables["coefficient_errors"][0]
     assert "error" not in tables["coefficient_estimates"][0]
+
+
+def test_separate_interpreter_only_fits_prior(tmp_path, monkeypatch):
+    import json
+    import sys
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    from course import survey
+
+    commands = []
+
+    def record(cmd, *, check, cwd):
+        commands.append(cmd)
+        if cmd[1].endswith("fit_synthetic_prior_full.py"):
+            prior = Path(cmd[cmd.index("--output") + 1])
+            prior.write_text(json.dumps({"optimizer_converged": True, "n_train_people": 1200}))
+
+    monkeypatch.setattr(survey.subprocess, "run", record)
+    alternate = tmp_path / "prior/bin/python"
+    survey.collect(tmp_path, "bayesian", "panel_mmnl", pilot=True, prior_python=alternate)
+    assert len(commands) == 2
+    assert commands[0][0] == str(alternate)
+    assert commands[1][0] == sys.executable
+    assert commands[1][1].endswith("run_synthetic_bayesian.py")

@@ -8,11 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 BAYES = ROOT / "bayesian/code"
 
 
-def run(script, *args):
-    subprocess.run([sys.executable, str(script), *map(str, args)], check=True, cwd=ROOT)
+def run(script, *args, python=sys.executable):
+    subprocess.run([str(python), str(script), *map(str, args)], check=True, cwd=ROOT)
 
 
-def collect(work, method, generator, pilot=False):
+def collect(work, method, generator, pilot=False, prior_python=sys.executable):
     root = work / ("pilot" if pilot else "study")
     output = root / method / generator
     if output.exists():
@@ -30,7 +30,7 @@ def collect(work, method, generator, pilot=False):
         run(BAYES / "fit_synthetic_prior_full.py", *common, "--train-responses", work / "train.csv",
             "--profiles", work / "nemotron_mapped.csv", "--train-uuid-file", work / "train_uuids.csv",
             "--random-features", random, "--question-mode", "all54", "--draws", 64,
-            "--batch-size", 64, "--maxiter", 400, "--output", prior)
+            "--batch-size", 64, "--maxiter", 400, "--output", prior, python=prior_python)
         fit = json.loads(prior.read_text())
         if not fit["optimizer_converged"] or fit["n_train_people"] != 1200:
             raise ValueError("Invalid prior fit")
@@ -69,7 +69,8 @@ def collect_unit(args):
     from course.simulation import digest
     from uuid import uuid4
 
-    work, method, generator, pilot, resume = args
+    work, method, generator, pilot, resume, prior_python = args
+    prior_env = str(prior_python) if method == "bayesian" and str(prior_python) != sys.executable else None
     out = work / ("pilot" if pilot else "study") / method / generator
     marker = out / "complete.json"
     prefix = "PILOT_ONLY_" if pilot and method == "bayesian" else ""
@@ -78,7 +79,8 @@ def collect_unit(args):
     prepared = digest(work / "prepared/prepared.json")
     if resume and marker.exists():
         saved = json.loads(marker.read_text())
-        if (saved["prepared"] != prepared or set(saved["files"]) != set(names) or
+        if (saved.get("prior_python") != prior_env or saved["prepared"] != prepared or
+                set(saved["files"]) != set(names) or
                 any(digest(out / f) != saved["files"][f] for f in names)):
             raise ValueError(f"Changed collection or preparation in {out}. Use a fresh --work path.")
         return f"Reusing {method} {generator}"
@@ -86,8 +88,8 @@ def collect_unit(args):
         backup = out.with_name(f"{generator}.interrupted-{uuid4().hex[:8]}")
         out.rename(backup)
         print(f"Preserved incomplete collection in {backup}", flush=True)
-    collect(work, method, generator, pilot=pilot)
-    saved = dict(prepared=prepared, files={f: digest(out / f) for f in names})
+    collect(work, method, generator, pilot=pilot, prior_python=prior_python)
+    saved = dict(prepared=prepared, prior_python=prior_env, files={f: digest(out / f) for f in names})
     temp = marker.with_suffix(".tmp")
     temp.write_text(json.dumps(saved, indent=2))
     temp.replace(marker)

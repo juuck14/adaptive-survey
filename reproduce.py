@@ -25,10 +25,14 @@ def main():
     parser.add_argument("--budget", type=int, choices=range(3, 10))
     parser.add_argument("--handoff", type=Path, help="Original team ZIP for fixed-check.")
     parser.add_argument("--jobs", type=int, default=1, help="Parallel CPU workers for collection and recovery")
+    parser.add_argument("--prior-python", type=Path,
+                        help="Separate Python environment for Bayesian prior optimization only")
     parser.add_argument("--resume", action="store_true", help="Reuse verified collections from the same work directory")
     a = parser.parse_args()
     if a.jobs < 1:
         parser.error("--jobs must be positive")
+    if a.prior_python and not a.prior_python.is_file():
+        parser.error("The requested prior-fitting Python executable does not exist")
     if a.resume and a.step not in ("all", "collect", "pilot", "fixed-check"):
         parser.error("--resume applies to all, collect, pilot or fixed-check")
     if a.handoff and a.step != "fixed-check":
@@ -64,7 +68,9 @@ def main():
     if a.step in ("pilot", "collect", "fixed-check", "all"):
         from course.parallel import run_units
         from course.survey import collect_unit
-        units = [(work, method, generator, a.step == "pilot", a.resume)
+        # Keep the virtual environment's interpreter symlink intact.
+        prior_python = a.prior_python.absolute() if a.prior_python else sys.executable
+        units = [(work, method, generator, a.step == "pilot", a.resume, prior_python)
                  for method in methods for generator in generators]
         for status in run_units(collect_unit, units, min(a.jobs, len(units))):
             print(status, flush=True)

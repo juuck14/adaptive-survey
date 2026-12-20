@@ -63,6 +63,16 @@ The unified code uses the team's likelihood and optimizer in `evaluation/paramet
 
 The GNN collector runs in its own Python process so the original model uses its pinned 38-file source snapshot. Its internal pilot estimator is not used for the common comparison. With the study settings, the neural models use a single model per environment, 1,024 training episodes per epoch, 720 validation episodes, at most nine revealed answers and batch sizes 64 (Non-graph) or 32 (GNN). Bayesian uses 64 integration draws for fitting and 512 particles for acquisition. Its random-effect specification is NONE_ASC for MNL, and NONE_ASC, DNS_B, ENG_B, ENV_2 for Panel MMNL.
 
+### Optional separate environment for prior fitting
+
+The default command uses the same Python environment throughout. To check a different optimizer installation, pass `--prior-python` to `all`, `collect` or `pilot` with the path to an interpreter containing NumPy and SciPy. Only the Bayesian prior fitting subprocess uses it. Collection, neural training and parameter recovery retain the primary environment. Start a new work directory when comparing environments.
+
+```bash
+python reproduce.py all --jobs 4 --resume --work outputs/alternate --prior-python /path/to/prior-env/bin/python
+```
+
+This option is for sensitivity checks. The exact dependency versions for the original Bayesian fit were not recorded in the supplied prior metadata. Changing numerical libraries can shift the L-BFGS-B stopping point, even with identical input arrays and particle seeds.
+
 ## Optional source audit
 
 The public run starts at the selected synthetic study population. For an independent audit from the original team files, use `python reproduce.py prepare --data data --work outputs/audit` with the following local inputs.
