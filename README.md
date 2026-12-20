@@ -41,7 +41,26 @@ python evaluation/four_method_sobol8192_20261203/plot_budget_comparison.py --sou
 
 ### Quick check
 
-Run `python reproduce.py fixed-mnl` to fit all 70 Fixed MNL models using [grouped synthetic inputs](datasets/fixed_mnl). This quick path only requires NumPy and SciPy. It prints mean absolute bias and pooled RMSE for every budget. Compare the K = 9 line with the Fixed MNL row of the report. Run `python -m pytest -q` for the test suite.
+Run this command from the repository root with NumPy and SciPy installed.
+
+```bash
+python reproduce.py fixed-mnl
+```
+
+The command fits the Fixed MNL models from [grouped synthetic inputs](datasets/fixed_mnl) at each question budget from 3 to 9. Each budget uses ten simulation replications with 1,500 synthetic respondents per replication.
+
+#### Reproducibility verification
+
+The **K = 9** line corresponds to the **Fixed** column in the **MNL coefficients** row of Table 2 in the final report. The reproduced values below come from a fresh checkout of [`a3c3888`](https://github.com/juuck14/adaptive-survey/commit/a3c3888ccd76903f6f10d9a59fea266d806886d6) on Linux with Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0.
+
+| Metric (K = 9) | Reported in Table 2 | Reproduced |
+|---|---:|---:|
+| Mean absolute bias | 0.01690 | 0.016898691 |
+| Pooled RMSE | 0.07590 | 0.075904605 |
+
+Both metrics match Table 2 when rounded to five decimal places. A separate fit using regenerated individual responses produced the same values to nine decimal places. To repeat that check, run the [Fixed check](docs/reproduction.md#checks-before-the-full-run).
+
+Run `python -m pytest -q` for the test suite.
 
 ## Source map
 
