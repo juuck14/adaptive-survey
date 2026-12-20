@@ -1,0 +1,166 @@
+% Replacement blocks for the existing final report, inspected 2026-12-02 KST.
+% Insert separately at their corresponding locations; this is not a complete paper.
+% 3.1: Seojin's Research Framework.
+% 3.4.1: Seojin's Fixed efficient design.
+% 3.4.3: Seojin's Non-graph adaptive selection.
+% 3.6: proposed correction for the shared evaluation section; coordinate with its author.
+% Keep the other authors' 3.2, 3.3, 3.4.2, 3.4.4 and 3.5 sections.
+% Numerical recovery results for the new single-model collection are pending.
+% Base training seed, validation episode count and maximum history length match GNN.
+% Other training settings remain method specific.
+
+\subsection{Research Framework}
+We study how question selection affects population preference estimation
+under a fixed response budget. Human stated-preference data calibrate the
+MNL and panel MMNL response generators. These generators supply a stored
+choice-response bank for Nemotron profiles. A survey method receives the
+respondent's public profile and previously revealed answers, selects an
+unasked task, and receives that task's stored answer. The generator
+parameters, latent personal preferences, and unselected answers are
+unavailable to the selection method.
+
+The comparison includes fixed efficient design, Bayesian adaptive design,
+non-graph adaptive selection, and graph-based adaptive selection.
+Training and validation UUID rosters are shared across learned methods.
+Evaluation respondents, context assignments, initial questions, response
+realizations, and total response budgets are shared across methods.
+Non-graph and GNN use base training seed 2026, 720 validation episodes, and histories up to nine
+responses. Each method retains its own architecture and other training
+settings, reported with its implementation. The main evaluation fits a common MNL or panel
+MMNL specification to each collected response set and compares the
+estimable parameters with the corresponding generator parameters.
+
+Human responses calibrate and assess the response generators. The
+synthetic response bank then permits the same respondents to be evaluated
+under different question-selection paths with known generating parameters.
+Our conclusions concern coefficient recovery in these simulated
+environments.
+
+\subsubsection{Fixed efficient design}
+The fixed baseline uses the original nine-task block designated for each
+context: Block 1 for Transfer, Block 3 for Layover, and Block 5 for Stopover.
+The same three initial tasks used by the adaptive methods are presented
+first, followed by the remaining six tasks in the supplied fixed order.
+The respondent's answers do not alter the sequence. The complete
+nine-task set retains the designated original block.
+
+\subsubsection{Non-graph adaptive selection}
+\paragraph{Choice prediction.}
+The non-graph learner predicts choices from nine public profile features,
+the travel context, the attributes and revealed answers of previous tasks,
+and the alternative attributes of a candidate task. A shared event MLP
+encodes each task--answer pair. Mean pooling produces an order-invariant
+history representation, which is combined with the profile, context,
+history length, and an empty-history indicator. A query encoder represents
+the candidate choice set. A shared utility head produces four scores for
+A, B, C, and NONE, followed by a softmax. Respondent and task identifiers
+are used for bookkeeping and are excluded from the network features.
+
+\paragraph{Offline training.}
+We trained one network for each response-generation environment, without
+respondent bootstrap or ensembling. We used the exact team-shared UUID
+rosters supplied on December 1: 1,200 training and 300 validation respondents.
+All contexts and both response-generation environments of a respondent were
+kept in the same partition. The union of 14,407 respondents appearing in the
+ten evaluation replicates was excluded from both cohorts. Cohort membership was shared across learned methods. Non-graph and GNN
+also shared the base training seed (2026), validation episode count, and maximum history length.
+Model architectures and other hyperparameters remained method specific. No evaluation choices were used
+for training or checkpoint selection.
+
+For each training episode, a respondent and context were sampled, and
+between zero and nine answers were revealed as history. Histories with
+at least three answers included the prescribed initial questions;
+additional history tasks were sampled without replacement. Answers
+outside the history were supervised prediction targets. Cross-entropy
+was averaged over target tasks within each episode and then over episodes.
+
+The event embedding dimension was 64, and the respondent-state and query
+dimensions were 32. We used AdamW with learning rate $10^{-3}$, weight
+decay $10^{-4}$, and batch size 64. Training was capped at 120 epochs of
+1,024 episodes each, with early-stopping patience 30. Checkpoints were
+selected by NLL on a fixed bank of 720 validation episodes.
+The base training seed was 2026, matching GNN; the validation episode count and maximum history length also matched.
+The selected epochs were 27 for MNL and 116 for panel MMNL. Both selected
+checkpoints had encountered all 1,200 training respondents; the respective
+respondent--context coverage was 3,599 and 3,600 out of 3,600 pairs. Learner weights remained fixed during
+survey collection.
+
+\paragraph{Acquisition and observation update.}
+Let $h$ be the revealed history and $\mathcal C$ the remaining unasked
+tasks in the respondent's context. For a candidate $q$, its four
+hypothetical answers $a$ have weights $w_a(q)=p_\theta(a\mid q,h)$.
+For another task $r$, let $p_r^{q,a}$ denote its predicted choice
+distribution after appending the hypothetical answer $(q,a)$.
+The acquisition score is
+\begin{equation}
+\begin{aligned}
+ J(q) &= \frac{1}{|\mathcal C|-1}
+ \sum_{r\in\mathcal C\setminus\{q\}}\left[
+ H\!\left(\sum_a w_a(q)p_r^{q,a}\right)\right.\\[-2pt]
+ &\hspace{26mm}\left.-\sum_a w_a(q)H(p_r^{q,a})\right].
+\end{aligned}
+\end{equation}
+We select the task maximizing this weighted Jensen--Shannon score.
+When only one candidate remains, its score is defined as zero.
+The score is a predictive-dependence proxy for question value.
+After selection, the stored answer to that task is revealed and appended
+to the real history. Hypothetical answers are discarded.
+The same scoring definition is documented for the graph comparator;
+the predictors and their training settings are method specific.
+
+\paragraph{Survey collection.}
+Within each context, the prescribed three initial questions were followed
+by six sequential selections from the fifteen remaining tasks.
+The total budget was nine responses per respondent, including the initial
+answers. Each of ten replicates contained 500 respondents per context,
+for 1,500 respondents in total. MNL and panel MMNL collections were run
+separately using their corresponding networks and stored response banks.
+No prediction holdout was reserved.
+
+\subsection{Evaluation Protocol and Metrics}
+\paragraph{Survey protocol.}
+Each of ten replicates contains 500 respondents in each of three contexts,
+for 1,500 respondents per replicate. The four methods receive the same
+respondents and context assignments within each replicate.
+Each adaptive method uses the 18 tasks from the two blocks in its context,
+starting with the same three prescribed tasks and then selecting six
+additional tasks. Fixed uses its prescribed nine-task block.
+All nine revealed answers are retained for final estimation.
+There is no prediction holdout in the main experiment.
+
+The MNL and panel MMNL environments are evaluated separately.
+For a given respondent and task, all methods receive the same stored
+answer from the corresponding response bank. The ten replicates resample
+respondents from this fixed bank. A respondent may appear in several
+replicates; these are repeated uses of the stored response realization.
+
+\paragraph{Parameter recovery.}
+A common final MNL specification is fitted to each method's responses in
+the MNL environment. A common final panel MMNL specification is fitted
+in the panel MMNL environment. Coding, normalizations, interactions, and
+random-coefficient specifications are held fixed across methods.
+The panel estimator groups all collected answers of each respondent.
+Reference parameters are the corresponding estimable generator
+parameters under the same normalization.
+
+For parameter $\theta_k$, its estimate in replicate $r$ is
+$\widehat{\theta}_{r,k}$. With $R=10$ replicates,
+\begin{equation}
+\operatorname{Bias}_k
+ = \frac{1}{R}\sum_{r=1}^{R}(\widehat{\theta}_{r,k}-\theta_k),
+\end{equation}
+\begin{equation}
+\operatorname{RMSE}_k
+ = \sqrt{\frac{1}{R}\sum_{r=1}^{R}
+             (\widehat{\theta}_{r,k}-\theta_k)^2}.
+\end{equation}
+For a reported parameter group of size $K$, the mean absolute bias is
+$K^{-1}\sum_{k=1}^{K}|\operatorname{Bias}_k|$, and the pooled RMSE is
+\begin{equation}
+\operatorname{RMSE}_{\mathrm{pooled}}
+ = \sqrt{\frac{1}{RK}\sum_{r=1}^{R}\sum_{k=1}^{K}
+             (\widehat{\theta}_{r,k}-\theta_k)^2}.
+\end{equation}
+Mean coefficients and panel MMNL random-coefficient standard deviations
+are reported separately. Replicate-level variability and estimation
+failures accompany the recovery results.

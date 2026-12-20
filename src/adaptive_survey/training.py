@@ -1,4 +1,4 @@
-"""Offline respondent-bootstrap training for the frozen DeepSets predictor.
+"""Offline respondent-level training for the frozen DeepSets predictor.
 
 Each supervised example is a respondent/context episode: public profile + a
 labelled history, with every task outside that history as a prediction target.
@@ -10,6 +10,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, is_dataclass
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -19,6 +20,9 @@ from torch.nn import functional as F
 
 from .neural import ChoiceNetwork, NeuralPredictor, collate_requests
 from .schema import CONTEXTS, Observation, Profile, SurveyState, Task
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class TrainingConfig:
     max_history: int = 17
     seed: int = 2026
     num_threads: int = 1
+    bootstrap_respondents: bool = True
 
     def __post_init__(self) -> None:
         for field in ("ensemble_size", "epochs", "episodes_per_epoch", "batch_size",
@@ -230,7 +235,10 @@ def train_ensemble(
     initial_task_ids: Mapping[str, Sequence[str]] | None = None,
     checkpoint_path: str | Path | None = None,
 ) -> TrainingResult:
-    """Train offline; UUID bootstraps keep all three contexts in one cluster.
+    """Train offline; optional UUID bootstraps keep all contexts in one cluster.
+
+    Set ``bootstrap_respondents=False`` to sample training episodes from the
+    complete supplied cohort. ``ensemble_size=1`` alone still bootstraps.
 
     Pass ``protocol_config`` to use each respondent's evaluation-compatible
     holdout/initial split for prediction and full-pool preference episodes.
@@ -265,11 +273,13 @@ def train_ensemble(
     best_epochs: list[int] = []
     best_optimizer_steps: list[int] = []
     optimizer_steps_run: list[int] = []
+    coverage: list[dict[str, int]] = []
     for member in range(config.ensemble_size):
         member_seed = config.seed + 10_007 * (member + 1)
         rng = np.random.default_rng(member_seed)
         torch.manual_seed(member_seed)
-        bootstrap = [train_uuids[int(index)] for index in rng.integers(len(train_uuids), size=len(train_uuids))]
+        bootstrap = ([train_uuids[int(index)] for index in rng.integers(len(train_uuids), size=len(train_uuids))]
+                     if config.bootstrap_respondents else list(train_uuids))
         bootstraps.append(dict(Counter(bootstrap)))
         model = ChoiceNetwork()
         optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate,
@@ -277,6 +287,8 @@ def train_ensemble(
         best_loss = _evaluate(model, validation_bank, config.batch_size)
         best_state = {key: value.detach().clone() for key, value in model.state_dict().items()}
         best_epoch, best_step, stale, optimizer_steps = 0, 0, 0, 0
+        seen_uuids, seen_pairs = set(), set()
+        best_seen_uuids, best_seen_pairs = 0, 0
         histories.append({"member": member, "epoch": 0, "train_loss": None,
                           "optimizer_steps": 0, "val_loss": best_loss, "best": True})
         for epoch in range(1, config.epochs + 1):
@@ -290,6 +302,8 @@ def train_ensemble(
                     uuid = bootstrap[int(rng.integers(len(bootstrap)))]
                     respondent_specs = specs[uuid]
                     spec = respondent_specs[int(rng.integers(len(respondent_specs)))]
+                    seen_uuids.add(uuid)
+                    seen_pairs.add((uuid, spec.context))
                     examples.append(_sample_example(spec, rng, config.max_history))
                 optimizer.zero_grad(set_to_none=True)
                 loss = _loss(model, examples)
@@ -306,12 +320,16 @@ def train_ensemble(
             if improved:
                 best_loss, best_epoch, best_step, stale = val_loss, epoch, optimizer_steps, 0
                 best_state = {key: value.detach().clone() for key, value in model.state_dict().items()}
+                best_seen_uuids, best_seen_pairs = len(seen_uuids), len(seen_pairs)
             else:
                 stale += 1
             histories.append({"member": member, "epoch": epoch,
                               "optimizer_steps": optimizer_steps,
                               "train_loss": total_loss / n_completed,
                               "val_loss": val_loss, "best": improved})
+            if epoch % 5 == 0 or stale >= config.patience:
+                logger.info("member=%s epoch=%s validation_nll=%.6f best_epoch=%s",
+                            member, epoch, val_loss, best_epoch)
             if stale >= config.patience:
                 break
         model.load_state_dict(best_state)
@@ -319,6 +337,10 @@ def train_ensemble(
         best_epochs.append(best_epoch)
         best_optimizer_steps.append(best_step)
         optimizer_steps_run.append(optimizer_steps)
+        coverage.append({"sampled_respondents": len(seen_uuids),
+                         "sampled_respondent_context_pairs": len(seen_pairs),
+                         "selected_checkpoint_respondents": best_seen_uuids,
+                         "selected_checkpoint_respondent_context_pairs": best_seen_pairs})
     protocol_metadata = asdict(protocol_config) if is_dataclass(protocol_config) else None
     bank_pairs = {(example.state.profile.uuid, example.state.context) for example in validation_bank}
     bank_context_counts = Counter(example.state.context for example in validation_bank)
@@ -330,8 +352,10 @@ def train_ensemble(
         "validation_uuid_hash": _uuid_hash(val_uuids),
         "train_respondents": len(train_uuids),
         "validation_respondents": len(val_uuids),
-        "bootstrap_unit": "respondent_all_contexts",
+        "bootstrap_unit": "respondent_all_contexts" if config.bootstrap_respondents else None,
+        "respondent_sampling": "bootstrap" if config.bootstrap_respondents else "full_training_pool",
         "bootstrap_counts": bootstraps,
+        "training_coverage": coverage,
         "best_epochs": best_epochs,
         "best_optimizer_steps": best_optimizer_steps,
         "optimizer_steps_run": optimizer_steps_run,
