@@ -3,3 +3,4 @@ gnn/** -text
 configs/team_20261112/** -text
 bayesian/Survey_Team_Handoff/** -text
 evaluation/survey_team_handoff_20261112/** -text
+datasets/fixed_mnl/*.csv text eol=lf

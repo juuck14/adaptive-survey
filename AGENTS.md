@@ -8,5 +8,6 @@
 - Freeze learner parameters during evaluation. Offline population estimation must not feed back into a rollout.
 - Test GNN adapters with every focal respondent response edge outside the revealed history masked before message passing, including label-derived caches.
 - Report weighted JS as a predictive-dependence proxy, not exact Bayesian information gain.
-- Never commit respondent data, generator coefficients, trained checkpoints, or signed download URLs.
+- Never commit respondent-level data, trained checkpoints, or signed download URLs.
+- Keep generator coefficients out of Git except for the 30 approved MNL scoring targets in `datasets/fixed_mnl/mnl_truth.csv`. Only scoring may read these targets. Never pass them to a learner, policy or estimator.
 - Run the tests and a small command-line smoke run before changing evaluation semantics.

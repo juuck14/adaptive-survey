@@ -98,10 +98,14 @@ def recover(work, methods, generators, budgets, handoff=None):
     tables["coefficient_errors"] = errors
     metrics.write_tables(target, tables)
     print(f"Saved {len(curves)} groups to {target}")
-    if handoff and methods == ["fixed"] and generators == ["mnl"] and budgets == [9]:
+    if methods == ["fixed"] and generators == ["mnl"] and budgets == [9]:
         row = curves["mnl_mean", "fixed", 9]
-        ref = next(r for r in metrics.references("comparison_9_questions", handoff)
-                   if r["method"] == "fixed" and r["generator"] == "mnl")
+        if handoff:
+            ref = next(r for r in metrics.references("comparison_9_questions", handoff)
+                       if r["method"] == "fixed" and r["generator"] == "mnl")
+        else:
+            from course.fixed_mnl import fit, score
+            ref = score(fit([9]))["mnl_mean", "fixed", 9]
         for field in ("mean_abs_coefficient_bias", "pooled_rmse"):
             print(f"{field}: {row[field]:.9f}")
             if abs(row[field] - float(ref[field])) > 1e-6:

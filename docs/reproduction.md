@@ -1,5 +1,13 @@
 # Reproducing the airport choice study
 
+## Included experiment
+
+Use `python reproduce.py fixed-mnl` after the [quick installation](../README.md). The command fits a new model for each budget and round and prints one line per budget. It reads the task design and the [grouped inputs](../datasets/fixed_mnl). No original respondent files or team ZIP are needed.
+
+The MNL likelihood adds one log probability per observed choice. For people with identical design features who see the same task, the contribution is the sum of the four log probabilities weighted by the number choosing each alternative. These totals preserve the objective and its gradient. The [grouped estimator](../course/fixed_mnl.py) uses the same feature construction, 30 identifiable terms, MNL objective, scale factors, optimizer and metric definitions as the full experiment.
+
+A Fixed schedule specifies the same questions for everyone in a context, so these counts suffice at each prefix. Adaptive policies depend on the sequence of answers given by one person. Panel MMNL integrates over a person's entire panel. Both need the original linked choices.
+
 ## What each run measures
 
 The primary test is recovery of the population parameters. Each simulation assigns 500 synthetic respondents to each of transfer, layover and stopover. The same profiles and potential answers are used by the four policies in a round. There are 10 rounds, with 14,407 unique evaluation respondents across 15,000 assignments. The same person can recur across rounds. The ten rounds condition on the same response bank.
@@ -14,9 +22,9 @@ For coefficient j, let e(r,j) be estimate minus generating value in round r.
 * **Pooled RMSE** takes the square root after averaging squared errors over all rounds and coefficients in the group.
 * **Minimum budget** is the first K from 3 through 9 with pooled RMSE at most the Fixed K=9 value. The joint panel criterion requires both groups at the same K. An empty minimum means the threshold was never reached. A round-level hit at any K is different from a hit at the pooled minimum.
 
-## Local study inputs
+## Local inputs for the full experiment
 
-The standard-library verification route in the main README uses the original team code archive. It needs no respondent files. Re-fitting from individual choices requires the original course inputs. Use the copies supplied by the team. The shared workspace permits editing through its original links, so those links are excluded here. Keep inputs in the ignored directory below. Do not upload original human SP records or trained checkpoints.
+The commands below use the original simulation inputs. Keep them in the ignored directory shown here. Do not upload individual responses, identifiers or checkpoints.
 
 ```text
 data/
@@ -51,12 +59,14 @@ python -m pytest -q
 
 On Windows PowerShell activate with `.venv\Scripts\Activate.ps1`. The default output directory is `outputs/course`. Use `--data PATH` for a different input directory and pass the same `--work PATH` throughout one run.
 
-**Short raw-data check.** These commands collect Fixed responses, fit all ten MNL models at K=9 and compare both summary statistics to the study reference. The tolerance is 0.000001.
+**Short raw-data check.** These commands collect Fixed responses, fit all ten MNL models at K=9 and compare both summary statistics with a fresh fit on the grouped data. The tolerance is 0.000001.
 
 ```bash
 python reproduce.py prepare
-python reproduce.py fixed-check --handoff data/DS50035_Project_Code.zip
+python reproduce.py fixed-check
 ```
+
+To rebuild the grouped input CSVs from the prepared response bank and sample assignments, run `python -m course.build_fixed_inputs` after preparation. This writes to the new directory `outputs/rebuilt-mnl`. The builder reads no fitted study estimates.
 
 **Pilot.** After preparation, use small collections to check input and output formats. The two neural methods use one epoch in pilot mode. Bayesian still fits the prior on all training respondents. The pilot is excluded from scoring.
 
@@ -96,4 +106,4 @@ The GNN collector runs in its own Python process so the original model uses its 
 
 The optional `integration/` scripts document profile mapping, original task extraction and response generation. The two pre-processing scripts require the separately licensed parquet and original survey workbook, plus `integration/requirements.txt`. The main study reuses the mapped profiles, 54-task catalog and frozen responses. The integration smoke test reads `outputs/course` by default. Set `SURVEY_WORK` for other paths.
 
-Older scripts, report drafts and run logs retain historical configurations. Use the root entry points for the course comparison. The 300-person development example, the human-prior experiments, Gaussian mixture and optional OpenCL code are outside the final two-environment run.
+Older scripts retain historical configurations. Use the root entry points for the course comparison. The 300-person development example, the human-prior experiments, Gaussian mixture and optional OpenCL code are outside the final two-environment run.
